@@ -1,0 +1,52 @@
+\section{Materials and methods}
+\label{sec:methods}
+
+Figure~\ref{fig:workflow} summarises the study design. All analyses are in a single Jupyter notebook (\nolinkurl{notebooks/DNAm_age_prediction.ipynb}) that runs end-to-end from the raw GEO download.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig00_workflow.png}
+  \caption{Study design. Blue: data preparation; orange: model development on the training set only; green: published clocks run with \texttt{pyaging}; yellow: analyses that fill the gaps G1--G6 and replicate Fig.~1 of \citet{camillo2024pyaging}.}
+  \label{fig:workflow}
+\end{figure*}
+
+\subsection{Data}
+We used GSE40279 \citep{hannum2013}, retrieved from the NCBI Gene Expression Omnibus \citep{barrett2013geo}. It contains genome-wide whole-blood DNAm profiles of \NSamples{} adults (\NFemale{} women, \NMale{} men; age \AgeMin--\AgeMax{} years, mean $\AgeMean \pm \AgeSD$) of European (Caucasian) or Mexican (Hispanic) ancestry, measured on the Illumina Infinium HumanMethylation450 BeadChip \citep{bibikova2011}. We parsed the GEO series matrix, which provides BeadStudio-normalised $\beta$-values ($\beta = M/(M+U+\epsilon)$, between 0 and 1) for \NProbesRaw{} probes, together with age, sex, ethnicity and array plate. Probe annotation (chromosome, gene, CpG-island context) came from the GPL13534 manifest.
+
+\subsection{Quality control and pre-processing}
+We kept CpG (\texttt{cg}) probes and removed \NChProbes{} non-CpG (\texttt{ch}) probes. Probes on the sex chromosomes are excluded from the public matrix by the submitters, and no probe was missing in more than 5\% of samples, leaving \NCpGs{} autosomal CpGs. The few remaining missing values (\NMissing{} entries, $<0.01\%$) were imputed with the training-set median of each CpG. Because no chrX/chrY probes are available, we checked sex labels with a cross-validated logistic regression on autosomal CpGs, selecting the 500 most sex-differential CpGs inside each fold. We explored technical structure with a principal component analysis (PCA) of the 20{,}000 most variable CpGs, using $\eta^2$ to quantify association with array plate. Plate was strongly associated with the leading components and also with age (mean age per plate \PlateAgeMin--\PlateAgeMax{} years), so we did not regress it out, which would have removed genuine age signal.
+
+\subsection{Train/test design}
+Samples were split once into a training set (80\%, $n=\NTrain$) and a held-out test set (20\%, $n=\NTest$), stratified by age quintile $\times$ sex (random seed 42). All model selection used the training set only. The test set was used once, for the final evaluation and the comparison with published clocks.
+
+\subsection{ElasticNet clock with nested feature selection}
+Let $\mathbf{x}_i \in [0,1]^p$ be the $\beta$-values of sample $i$ and $y_i$ its age. With $n \ll p$, we fit the ElasticNet \citep{zou2005elasticnet}, as in the original Hannum and Horvath clocks:
+\begin{equation}
+  \hat{\beta}_0,\hat{\boldsymbol{\beta}} = \operatorname*{arg\,min}_{\beta_0,\boldsymbol\beta}\;
+  \frac{1}{2n}\sum_{i=1}^{n}\bigl(y_i-\beta_0-\mathbf{x}_i^{\top}\boldsymbol{\beta}\bigr)^2
+  + \alpha\Bigl(\rho\,\lVert\boldsymbol\beta\rVert_1 + \frac{1-\rho}{2}\lVert\boldsymbol\beta\rVert_2^2\Bigr),
+  \label{eq:enet}
+\end{equation}
+where $\alpha>0$ sets the overall shrinkage and $\rho\in(0,1]$ (\texttt{l1\_ratio}) trades the sparsity of the lasso against the grouping effect of ridge regression. Feature selection had two stages. First, a \emph{filter} kept the $k$ CpGs with the largest absolute Pearson correlation with age. Second, the $\ell_1$ term set most of the remaining coefficients exactly to zero (\emph{embedded} selection). CpGs were standardised before fitting so that the penalty treats them equally.
+
+Filtering on the full data before cross-validation (CV) produces optimistically biased error estimates \citep{ambroise2002selection}. The filter was therefore re-computed inside every CV fold, from that fold's training part only. We tuned $k \in \{500, 1000, 2000, 5000, 10^4, 2\times10^4, 5\times10^4\}$, $\rho\in\{0.05, 0.1, 0.25, 0.5, 0.75, 1\}$ and 25 log-spaced values of $\alpha$ (from $10/\rho$ to $0.01/\rho$) by 5-fold CV on the training set ($1{,}050$ configurations), computing each regularisation path with warm-started coordinate descent \citep{friedman2010glmnet}. A relaxed convergence tolerance was used inside CV and a strict one for the final fit. The configuration with the lowest mean CV MAE was refit on the full training set. Its coefficients were back-transformed to the raw $\beta$ scale, so the clock is a portable linear formula $\widehat{\text{age}} = b_0 + \sum_j w_j\beta_j$.
+
+To obtain a less split-dependent error estimate and honest predictions for all \NSamples{} individuals, we also ran \emph{nested} 5$\times$5 CV \citep{varma2006bias}. The whole pipeline (imputation, filter, inner hyperparameter search, final fit) ran inside each outer training fold, producing out-of-fold (OOF) predictions. Selection stability was measured as the frequency with which each CpG was selected across the five outer models. Finally, a parsimony analysis refit ridge models on the top-$N$ CpGs (ranked by absolute standardised weight) for $N$ from 1 to the full model.
+
+\subsection{Published clocks with \texttt{pyaging}}
+We ran \PyClocks{} DNAm clocks with \texttt{pyaging} v0.6.4 \citep{camillo2024pyaging} on the full probe matrix, with per-probe median imputation and sex and age supplied as covariates. \NChrono{} of them predict chronological age. They include Horvath2013 \citep{horvath2013}, Hannum \citep{hannum2013}, SkinAndBlood \citep{horvath2018skinblood}, Lin \citep{lin2016}, ZhangEN/BLUP \citep{zhang2019en}, Weidner \citep{weidner2014}, AltumAge \citep{camillo2022altumage}, the PC clocks \citep{higginschen2022pc}, YingCausAge \citep{ying2024causal}, and four EPIC-designed blood clocks (ABEC, eABEC, cABEC, RetroelementAgeV1). The remaining biomarkers (DNAmPhenoAge \citep{levine2018phenoage}, GrimAge/GrimAge2 \citep{lu2019grimage,lu2022grimage2}, DunedinPACE \citep{belsky2022dunedinpace}, DNAmTL \citep{lu2019dnamtl}, among others) do not target chronological age and were used only in the correlation and UMAP analyses. For each clock we recorded the fraction of its CpGs present on the array. GSE40279 is the training cohort of the Hannum and PCHannum clocks, so their errors here are in-sample (\emph{known} overlap). Any other clock with near-perfect held-out predictions ($r>0.99$) was flagged as \emph{suspected} training overlap and excluded when naming the best independent clock.
+
+\subsection{Probe-coverage experiment}
+To isolate the effect of missing CpGs from differences in target population and training data, we ran a controlled masking experiment on the test set. For our clock and for Horvath2013 (both with 100\% coverage), we hid a random 10--90\% of the clock's CpGs (20 random masks per level). We filled them as \texttt{pyaging} does, with the training mean for our clock and the published reference values for Horvath2013, and recorded MAE, bias and prediction slope.
+
+\subsection{Evaluation and statistics}
+We report the mean and median absolute error (MAE, MedAE), root-mean-square error (RMSE), Pearson $r$, $R^2$ against the identity line, mean signed error (bias), and the slope of predicted on chronological age. 95\% confidence intervals come from 2{,}000 bootstrap resamples \citep{efron1993bootstrap}. To compare each published clock with our model on the same test individuals, we bootstrapped the \emph{paired} MAE difference and Holm-corrected the two-sided bootstrap $p$-values \citep{holm1979}. Agreement was visualised with Bland--Altman plots \citep{bland1986agreement}. Age-dependent bias was summarised as the mean signed error per age decade and as the slope of the error on age. For recalibration, we fitted $\text{age} = a + b\cdot\text{clock}$ on the training split for each clock and applied it to the test split. Age acceleration (AA) was the residual of each clock regressed on age, and sex and ancestry differences in AA were tested with Welch's $t$-test and Benjamini--Hochberg FDR control \citep{benjamini1995fdr}. Individuals with out-of-fold errors above four robust standard deviations (1.4826~$\times$ the median absolute deviation) were audited by comparing their predictions with those of six independent published clocks.
+
+\subsection{Replication of the \texttt{pyaging} analyses}
+Following Fig.~1 of \citet{camillo2024pyaging}, we (i) clustered the Spearman correlation matrix of all clock outputs (average linkage, $1-\rho$ distance), (ii) embedded the standardised clock outputs with PCA (top 5 PCs) followed by UMAP \citep{mcinnes2018umap}, and (iii) timed inference for Horvath2013 and DNAmPhenoAge for 1{,}024 to 65{,}536 bootstrap-resampled samples. With no GPU available, we compared \texttt{pyaging}'s PyTorch CPU backend with an independent NumPy implementation that uses the same weights, which also validates the \texttt{pyaging} implementation numerically.
+
+\subsection{Biological interpretation}
+Clock CpGs were annotated with UCSC RefGene symbols and CpG-island context (island, shore, shelf, open sea). We compared the context of (i) the 1{,}000 CpGs most positively and the 1{,}000 most negatively correlated with age in the training set and (ii) the clock CpGs that gain or lose methylation with age, against all analysed CpGs (Fisher and $\chi^2$ tests). We also tested the overlap with the CpGs of published clocks with a hypergeometric test, using the \NCpGs{} analysed CpGs as the universe.
+
+\subsection{Software and reproducibility}
+Analyses used Python 3.12 with NumPy \citep{harris2020numpy}, pandas \citep{mckinney2010pandas}, SciPy \citep{virtanen2020scipy}, scikit-learn \citep{pedregosa2011sklearn}, statsmodels, Matplotlib \citep{hunter2007matplotlib}, seaborn \citep{waskom2021seaborn}, umap-learn \citep{mcinnes2018umap}, PyTorch \citep{paszke2019pytorch} and \texttt{pyaging} \citep{camillo2024pyaging}. Exact versions are pinned in \texttt{requirements.txt}. All random procedures use seed 42, and every number in this paper is written by the notebook to \texttt{paper/numbers.tex}. Runs were on a 16-core CPU laptop without a GPU.

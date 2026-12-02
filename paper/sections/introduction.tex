@@ -1,0 +1,20 @@
+\section{Introduction}
+\label{sec:intro}
+
+Ageing is the dominant risk factor for most chronic diseases, yet chronological age is only a crude proxy for the biological state of an individual. Over the last decade, DNA methylation (DNAm) at cytosine--guanine dinucleotides (CpGs) has emerged as the most accurate molecular readout of age. In 2013, two landmark studies showed that penalised linear regression on a few hundred CpGs predicts chronological age with an error of only a few years: \citet{hannum2013} trained a 71-CpG ElasticNet model on whole blood from 656 adults (the GSE40279 cohort analysed here), and \citet{horvath2013} built a 353-CpG multi-tissue clock from 8{,}000 samples. These ``epigenetic clocks'' were followed by second-generation clocks trained on phenotypic or mortality outcomes, such as PhenoAge \citep{levine2018phenoage}, GrimAge \citep{lu2019grimage,lu2022grimage2} and DunedinPACE \citep{belsky2022dunedinpace}, and by clocks for specific tissues, populations and array platforms \citep{horvath2018skinblood,zhang2019en,camillo2022altumage}. The difference between epigenetic and chronological age (\emph{age acceleration}) predicts mortality and morbidity \citep{marioni2015mortality} and is increasingly used as an end-point in longevity interventions \citep{moqri2023biomarkers}.
+
+With more than a hundred published clocks, comparing them has become a practical bottleneck. Each clock was released with its own code, input format and pre-processing. R packages such as \texttt{methylclock} \citep{pelegisiso2021methylclock} cover a handful of models. The \texttt{pyaging} package \citep{camillo2024pyaging} recently addressed this by re-implementing dozens of clocks (more than 150 human DNAm clocks in the current release) in a single PyTorch framework with a common AnnData interface. In its demonstration, the \texttt{pyaging} paper ran 38 clocks on $\sim$13{,}000 samples, showed how they correlate with one another (hierarchical clustering of Spearman correlations), visualised their disagreement with UMAP, and benchmarked GPU inference speed.
+
+That demonstration, however, leaves several questions open that matter for anyone who wants to \emph{use} a clock:
+\begin{enumerate}
+  \item[\textbf{G1}] How accurate are the clocks against \emph{chronological age} on a given cohort, in absolute error (MAE) and not only in correlation?
+  \item[\textbf{G2}] How does a simple, transparently trained, leakage-free in-cohort model compare with the published clocks?
+  \item[\textbf{G3}] How much accuracy is lost when a clock's CpGs are absent from the measurement platform (e.g.\ EPIC-designed clocks on 450K data), a situation that \texttt{pyaging} handles silently by reference-value imputation?
+  \item[\textbf{G4}] Are errors systematic (offset, age-dependent bias) and can they be removed by simple recalibration?
+  \item[\textbf{G5}] How uncertain are the performance estimates, and are the differences between clocks statistically meaningful?
+  \item[\textbf{G6}] Which CpGs drive the predictions, and are they biologically plausible?
+\end{enumerate}
+
+\paragraph{Research question.} \emph{Can a leakage-free ElasticNet model, trained on age-correlated CpG sites from whole-blood Illumina 450K data, predict chronological age as accurately as established epigenetic clocks, and where do published clocks implemented in \texttt{pyaging} systematically fail on an adult blood cohort?}
+
+To answer it, we (i) train an ElasticNet clock on GSE40279 with feature selection nested inside cross-validation, (ii) evaluate it on a held-out test set and by nested cross-validation, (iii) run \PyClocks{} published clocks through \texttt{pyaging} on the same samples and benchmark the chronological-age clocks with bootstrap confidence intervals and paired tests, (iv) study probe coverage, age-dependent bias and recalibration, (v) replicate the clock-correlation, UMAP and speed analyses of \citet{camillo2024pyaging} on this cohort, and (vi) interpret the selected CpGs biologically. All code, results and the trained clock are openly available.
