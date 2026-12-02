@@ -1,0 +1,35 @@
+{
+  "dataset": "GSE40279 (656 whole-blood samples, Illumina 450K)",
+  "cpgs_after_qc": 470043,
+  "train_n": 524,
+  "test_n": 132,
+  "best_hyperparameters": {
+    "k": 10000,
+    "l1_ratio": 0.05,
+    "alpha": 0.2
+  },
+  "clock_cpgs": 3176,
+  "test_MAE": 3.263,
+  "test_MAE_95CI": [
+    2.715,
+    4.022
+  ],
+  "test_r": 0.9386,
+  "test_R2": 0.8807,
+  "nested_cv_MAE_mean_sd": [
+    3.195,
+    0.176
+  ],
+  "oof_MAE_all_656": 3.195,
+  "oof_r_all_656": 0.9512,
+  "best_published_clock_test": [
+    "ZhangBLUP",
+    0.654
+  ],
+  "best_independent_published_clock_test": [
+    "AltumAge",
+    3.221
+  ],
+  "n_published_chronological_clocks": 24,
+  "n_clocks_total": 41
+}
