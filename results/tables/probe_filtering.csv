@@ -1,0 +1,6 @@
+step,probes_remaining
+all probes,473034
+non-CpG (ch.*) removed,470043
+chrX/chrY removed,470043
+unannotated removed,470043
+missing >5% removed,470043
