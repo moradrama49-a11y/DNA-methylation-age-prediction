@@ -1,0 +1,62 @@
+\clearpage
+\appendix
+\section*{Supplementary figures}
+\addcontentsline{toc}{section}{Supplementary figures}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\setcounter{figure}{0}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{fig02_sex_check.png}
+  \caption{Sex check without sex chromosomes: out-of-fold probability of being female from a logistic regression on autosomal CpGs, by reported sex. Points on the wrong side are candidate sample or label swaps.}
+  \label{fig:s-sex}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{fig03_pca_qc.png}
+  \caption{Unsupervised PCA of the 20{,}000 most variable autosomal CpGs, coloured by age and by array plate. Right: absolute association of the first ten PCs with age (Pearson $r$), plate ($\eta^2$) and sex (point-biserial $r$).}
+  \label{fig:s-pca}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{fig06_parsimony.png}
+  \caption{Parsimony curve: test MAE of ridge models refitted on the top-$N$ CpGs of the final clock (ranked on the training set). Dotted line: full ElasticNet clock.}
+  \label{fig:s-pars}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig08_scatter_grid.png}
+  \caption{Predicted versus chronological age on the held-out test set for our clock and selected published clocks (dashed: identity; red: least-squares fit).}
+  \label{fig:s-scatter}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{fig14_age_acceleration.png}
+  \caption{Left: age acceleration (residual on chronological age, in SD units) by sex for ten clocks. Right: correlation of age acceleration between clocks.}
+  \label{fig:s-aa}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{fig15_top_cpgs.png}
+  \caption{Standardised weights of the 20 most influential CpGs of the ElasticNet clock, with gene annotation (red: methylation increases with age).}
+  \label{fig:s-top}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{fig17_island_context.png}
+  \caption{CpG-island context of clock CpGs that gain or lose methylation with age, compared with all analysed CpGs.}
+  \label{fig:s-island}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{fig18_inference_timing.png}
+  \caption{Replication of Fig.~1g--h of \citet{camillo2024pyaging} on CPU: inference time of \texttt{pyaging} versus a NumPy dot-product implementation of the same clock, for bootstrap-resampled cohorts of increasing size (3 repeats).}
+  \label{fig:s-time}
+\end{figure}

@@ -1,0 +1,69 @@
+% ---------------------------------------------------------------------------
+%  Predicting chronological age from whole-blood DNA methylation
+%  Compile with pdfLaTeX + BibTeX (e.g. on Overleaf: upload the whole paper/ folder).
+%  All numbers come from numbers.tex, which the analysis notebook regenerates.
+% ---------------------------------------------------------------------------
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[round,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{xurl}        % allow line breaks anywhere in long URLs and file paths
+\usepackage{microtype}
+
+\usepackage[section]{placeins} % keep each section's figures inside that section
+
+\graphicspath{{figures/}}
+\setlength{\parskip}{3pt}
+
+% let figures share pages with text instead of piling up at the end
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.6}
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+% numbers produced by the notebook
+\newcommand{\val}[1]{\csname val@#1\endcsname}
+\input{numbers.tex}
+
+% ------------------------------------------------------------------ authors
+\newcommand{\AuthorNames}{Rama Morad \qquad Habiba Hesham \qquad Loay Nasr}
+\newcommand{\AuthorAffiliation}{Nile University}
+
+\title{\textbf{How accurate are published epigenetic clocks on an independent blood cohort?}\\[3pt]
+\large A leakage-free ElasticNet clock benchmarked against \PyClocks{} \texttt{pyaging} clocks on GSE40279}
+\author{\AuthorNames\\ \small\AuthorAffiliation}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract.tex}
+\input{sections/introduction.tex}
+\input{sections/methods.tex}
+\input{sections/results.tex}
+\input{sections/discussion.tex}
+
+\section*{Data and code availability}
+GSE40279 is publicly available from GEO (\url{https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE40279}). The notebook, trained clock (\nolinkurl{models/elasticnet_clock_coefficients.csv}), all result tables and figures are available at \url{https://github.com/moradrama49-a11y/DNA-methylation-age-prediction}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\input{sections/supplementary.tex}
+
+\end{document}

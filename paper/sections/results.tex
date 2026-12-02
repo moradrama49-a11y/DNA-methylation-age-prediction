@@ -1,0 +1,149 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Cohort characteristics and quality control}
+The cohort spans \AgeMin--\AgeMax{} years and is concentrated between 45 and 90 years (Fig.~\ref{fig:cohort}). Age differs markedly between the nine array plates: mean ages range from \PlateAgeMin{} to \PlateAgeMax{} years, so batch and age are partly confounded. In the PCA of the 20{,}000 most variable CpGs (Supplementary Fig.~\ref{fig:s-pca}), the second component was dominated by plate ($\eta^2 \approx 0.70$), one component tracked age ($|r|\approx0.5$) and two tracked sex. Missingness was negligible (\NMissing{} missing values, no probe above the 5\% threshold), leaving \NCpGs{} autosomal CpGs. Although no sex-chromosome probes are available, autosomal methylation predicted the recorded sex almost perfectly (cross-validated AUC $=\SexAUC$, accuracy \SexAcc\%; Supplementary Fig.~\ref{fig:s-sex}). \SexFlagged{} samples were confidently assigned to the opposite sex. Their methylation-predicted ages agreed with their recorded ages (notebook Section~10.1), so these are more likely sex-label errors than sample swaps.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig01_cohort.png}
+  \caption{GSE40279 cohort. Left: age distribution by sex. Middle: age by ancestry and sex. Right: number of samples (bars) and mean age (line) per array plate, showing the strong confounding of plate with age.}
+  \label{fig:cohort}
+\end{figure}
+
+\subsection{Model selection: feature filtering and penalty mixing}
+Across the $1{,}050$ configurations, the lowest 5-fold CV error on the training set was obtained with $k=\BestK$ pre-selected CpGs, $\rho=\BestLone$ and $\alpha=\BestAlpha$ (CV MAE $\CVMAE \pm \CVMAEsd$ years; Fig.~\ref{fig:cv}). Two patterns stand out. First, for all but the largest filter the most ridge-like penalty performed best, and the error rose almost monotonically towards the pure lasso (best CV MAE \val{cv-best-l1-0.05} years at $\rho=0.05$ versus \val{cv-best-l1-1.0} at $\rho=1$). Correlated, co-regulated CpGs therefore carry complementary information that the grouping effect of the ridge term exploits \citep{zou2005elasticnet}, and dense models predict age better than sparse ones, in line with \citet{zhang2019en}. The optimum lies at the most ridge-like end of the grid, but the CV error is flat there (Fig.~\ref{fig:cv}, middle). Second, the error was U-shaped in $k$: too few CpGs (\val{cv-best-k-500} years at $k=500$) lose signal, while very large filters (\val{cv-best-k-50000} years at $k=5\times10^4$) admit mostly noise. The refitted clock uses \NClockCpGs{} CpGs, \NClockPos{} of which gain and \NClockNeg{} lose methylation with age.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig04_cv_tuning.png}
+  \caption{Hyperparameter search on the training set (5-fold CV, filter re-fit inside every fold). Left: best CV MAE for each combination of filter size $k$ and \texttt{l1\_ratio}. Middle: CV error along the regularisation path for the selected $k$ (dotted line: chosen $\alpha$). Right: effect of $k$ at the selected \texttt{l1\_ratio} (mean $\pm$ SD over folds).}
+  \label{fig:cv}
+\end{figure}
+
+\subsection{Accuracy of the ElasticNet clock}
+On the \NTest{} held-out test samples, the clock reached an MAE of \TestMAE{} years (95\% CI \TestMAElo--\TestMAEhi), a median absolute error of \TestMedAE{} years, RMSE \TestRMSE{} years, $r=\TestR$ (\TestRlo--\TestRhi) and $R^2=\TestRsq$, with negligible mean bias (\TestBias{} years; Fig.~\ref{fig:test}). The in-sample training MAE was \TrainMAE{} years, the expected optimism of a penalised fit with $p\gg n$. The Bland--Altman 95\% limits of agreement were \LoALow{} to \LoAHigh{} years. Residuals decreased with age (slope \ResidSlope{} years per year, $p=$~\ResidSlopeP): older individuals are under-predicted and younger ones over-predicted, the regression-to-the-mean pattern well documented for epigenetic clocks \citep{elkhoury2019underestimation}.
+
+Nested 5$\times$5 CV confirmed that this estimate does not depend on a favourable split. The outer-fold MAE was $\NestedMAE \pm \NestedMAEsd$ years (range \NestedMAEmin--\NestedMAEmax), and the pooled out-of-fold predictions for all \NSamples{} samples had MAE \OOFMAE{} and $r=\OOFR$. In contrast to the stable accuracy, the selected CpG sets varied considerably between outer folds (mean pairwise Jaccard index \JaccardMean). Only \NAllFive{} of the \NUnion{} CpGs ever selected were chosen by all five outer models, and only \StableFrac\% of the final clock's CpGs belong to this core. Correlated CpGs are interchangeable for prediction, so the exact set changes between resamples while accuracy does not. A parsimony analysis (Supplementary Fig.~\ref{fig:s-pars}) shows the trade-off between accuracy and the number of CpGs: 10 CpGs give a test MAE of \val{pars-10} years, 50 give \val{pars-50}, 100 give \val{pars-100} and all \NClockCpGs{} give \val{pars-3176} years (ridge refit).
+
+\NOutliers{} individuals had out-of-fold errors larger than \OutlierCut{} years (four robust standard deviations). For most of them, independent published clocks deviated in the same direction. For example, GSM990452 (recorded age 61) was predicted at 97 years by our model, 93 by Horvath2013 and 99 by DNAmPhenoAge, and GSM990480 (recorded 66) at 35, 36 and 26 years by our model, Horvath2013 and DNAmPhenoAge, respectively. Such agreement between unrelated models points to age-recording errors or genuinely extreme epigenetic ageing, not to a failure of our clock.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig05_test_performance.png}
+  \caption{Performance of the ElasticNet clock. Left: predicted versus chronological age (grey: training, blue: held-out test). Middle: test residuals versus age with a LOWESS fit, showing regression to the mean. Right: Bland--Altman plot with mean difference and 95\% limits of agreement.}
+  \label{fig:test}
+\end{figure}
+
+\subsection{Benchmark against \NChrono{} published chronological-age clocks (G1, G5)}
+Table~\ref{tab:bench} and Fig.~\ref{fig:bench} compare all chronological-age clocks on the same test individuals. Three groups emerge.
+
+\emph{(i) Clocks with training-set overlap.} ZhangBLUP reproduced chronological age almost exactly (MAE \val{ZhangBLUP-MAE} years, $r=\val{ZhangBLUP-r}$). This is not plausible for unseen samples and indicates that GSE40279 was part of its training data. The best-linear-unbiased-prediction model uses \val{ZhangBLUP-nfeat} CpGs and can fit its training samples almost perfectly. Conversely, Hannum and PCHannum, which were trained on this very cohort, showed MAEs of \val{Hannum-MAE} and \val{PCHannum-MAE} years with a systematic positive offset (bias \val{Hannum-bias} years). Re-applying published coefficients to the GEO-normalised $\beta$-values does not reproduce the original pre-processing, which is enough to shift a clock by several years even on its own training data.
+
+\emph{(ii) Accurate independent clocks.} AltumAge (MAE \val{AltumAge-MAE}), IntrinClock (\val{IntrinClock-MAE}), ZhangEN (\val{ZhangEN-MAE}), SkinAndBlood (\val{SkinAndBlood-MAE}), Lin (\val{Lin-MAE}), Han (\val{Han-MAE}) and Horvath2013 (\val{Horvath2013-MAE} years) all correlated strongly with age ($r \geq \val{Horvath2013-r}$). Our in-cohort ElasticNet clock (MAE \TestMAE) performed on par with the best of these. Its paired MAE differences with AltumAge ($\Delta=\val{AltumAge-dMAE}$, $p=$~\val{AltumAge-pholm}), IntrinClock ($\Delta=\val{IntrinClock-dMAE}$) and ZhangEN ($\Delta=\val{ZhangEN-dMAE}$, $p=$~\val{ZhangEN-pholm}) were not significant after Holm correction. It was significantly more accurate than every other independent clock, including SkinAndBlood ($p=$~\val{SkinAndBlood-pholm}), Lin ($p=$~\val{Lin-pholm}) and Horvath2013 ($p=$~\val{Horvath2013-pholm}; Table~\ref{tab:bench}).
+
+\emph{(iii) Clocks outside their domain.} Clocks for other populations (pediatric Wu and PedBE, centenarian ENCen100) or with large probe losses (ABEC, RetroelementAgeV1) produced MAEs of 20--50 years, even though several of them still rank individuals well (e.g.\ ABEC $r=\val{ABEC-r}$, RetroelementAgeV1 $r=\val{RetroelementAgeV1-r}$). Correlation alone, which is what the \texttt{pyaging} demonstration reports, therefore says little about whether a clock's output can be read in years.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Benchmark on the held-out test set ($n=\NTest$). Cov.: \% of the clock's CpGs present in GSE40279. MAE with 95\% bootstrap CI. Bias: mean predicted $-$ chronological age. Slope: regression of predicted on chronological age. $\Delta$MAE: paired difference to our model (positive = worse). $p$: Holm-corrected paired bootstrap test. $^{\dagger}$Trained on GSE40279. $^{\ddagger}$Near-perfect predictions suggest GSE40279 was in the training data.}
+  \label{tab:bench}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X r c r r r r r}
+    \toprule
+    Clock & Target tissue & Cov. & MAE [95\% CI] & $r$ & Bias & Slope & $\Delta$MAE & $p$ \\
+    \midrule
+    % TeX primitive \input (expandable) is safe inside an alignment, unlike LaTeX's \input
+    \csname @@input\endcsname table_benchmark.tex
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig07_benchmark_forest.png}
+  \caption{Test-set MAE (left, log scale) and Pearson correlation (right) with 95\% bootstrap CIs for our clock (red) and the published chronological-age clocks run through \texttt{pyaging}. Orange: clocks with known or suspected GSE40279 training overlap.}
+  \label{fig:bench}
+\end{figure}
+
+\subsection{Age-dependent bias and recalibration (G4)}
+Almost all clocks compressed the age scale (Fig.~\ref{fig:bias}). The slope of the error on age was negative for every chronological clock except ZhangEN, which expands the scale (slope $+$\val{ZhangEN-errslope}). It ranged from \val{ours-errslope} for our model to \val{Horvath2013-errslope} for Horvath2013 and \val{SkinAndBlood-errslope} for SkinAndBlood. The few individuals aged 90 or older were under-predicted by up to 16 years by most first-generation clocks (4 years by our out-of-fold predictions). In addition, several clocks carried a large constant offset on this cohort. A two-parameter linear recalibration fitted on the training split reduced the test MAE of many clocks considerably (Fig.~\ref{fig:recal}): Hannum fell from \val{Hannum-MAE} to \val{Hannum-recal} years, ENCen40 from \val{ENCen40-MAE} to \val{ENCen40-recal}, eABEC from \val{eABEC-MAE} to \val{eABEC-recal}, and ABEC from \val{ABEC-MAE} to \val{ABEC-recal} years. After recalibration, AltumAge (\val{AltumAge-recal}) and ZhangEN (\val{ZhangEN-recal} years) matched or beat the in-cohort model, showing that their remaining error is mostly a matter of calibration.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig09_bias_by_age.png}
+  \caption{Mean signed error (predicted $-$ chronological age) per age group on the full cohort ($n=\NSamples$; our model uses out-of-fold predictions). Blue: under-prediction; red: over-prediction.}
+  \label{fig:bias}
+\end{figure}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{fig10_recalibration.png}
+  \caption{Test MAE of each published clock before (blue) and after (green) a linear recalibration fitted on the training split. Dotted red line: our ElasticNet clock.}
+  \label{fig:recal}
+\end{figure}
+
+\subsection{Missing probes degrade accuracy (G3)}
+Because the GEO matrix lacks sex-chromosome probes, even 450K-designed clocks such as GrimAge2 (\val{GrimAge2-coverage}\% of CpGs present) and DNAmTL (\val{DNAmTL-coverage}\%) ran on incomplete inputs. EPIC-designed clocks lost much more: eABEC kept \val{eABEC-coverage}\%, ABEC \val{ABEC-coverage}\%, RepliTali \val{RepliTali-coverage}\% and RetroelementAgeV1 only \val{RetroelementAgeV1-coverage}\% (Fig.~\ref{fig:coverage}a). These clocks had the largest errors among adult blood clocks (Fig.~\ref{fig:coverage}b). The controlled masking experiment (Fig.~\ref{fig:coverage}c) isolates the effect from population and training differences. Filling masked CpGs as \texttt{pyaging} does increased the MAE of our clock from \val{mask-ours-0-MAE} (no masking) to \val{mask-ours-30-MAE} (30\% masked) and \val{mask-ours-50-MAE} years (50\% masked). For Horvath2013 it went from \val{mask-Horvath2013-0-MAE} to \val{mask-Horvath2013-30-MAE} and \val{mask-Horvath2013-50-MAE} years. Two mechanisms drive the error. First, the age scale compresses (prediction slope \val{mask-ours-50-slope} at 50\% masking for our clock), because filled values carry no individual information. Second, when the fill values come from a different reference population, as \texttt{pyaging}'s reference values for Horvath2013 do, a systematic offset appears (bias \val{mask-Horvath2013-50-bias} years at 50\% masking, against \val{mask-ours-50-bias} years for our clock filled with its own training means). Coverage should therefore be reported alongside every clock prediction.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig11_feature_coverage.png}
+  \caption{(a) Percentage of each clock's CpGs present in GSE40279 (red: $<90\%$). (b) Coverage versus test MAE for the chronological-age clocks. (c) Controlled masking experiment: test MAE (solid, mean $\pm$ SD over 20 random masks) and $|$bias$|$ (dashed) as an increasing fraction of CpGs is hidden and filled with reference values.}
+  \label{fig:coverage}
+\end{figure}
+
+\subsection{Replication of the \texttt{pyaging} clock-comparison analyses}
+The Spearman clustermap of all \PyClocks{} clock outputs plus chronological age and our model (Fig.~\ref{fig:clustermap}) reproduced the main structure reported by \citet{camillo2024pyaging}. Chronological-age clocks formed one tight block together with chronological age itself and our model ($\rho$ with age \val{ours-rhoage} for our out-of-fold predictions). The telomere-length estimator DNAmTL was strongly anti-correlated with all age clocks ($\rho=\val{DNAmTL-rhoage}$ with age). The two pace-of-aging measures (DunedinPACE, DunedinPoAm38) clustered together but correlated only weakly with age (\val{DunedinPACE-rhoage}). The mitotic clocks epiTOC2 and RepliTali formed their own pair, and the gestational clocks (Knight, LeeControl) were essentially unrelated to adult age. GrimAge and GrimAge2 clustered with DNAmPhenoAge and DNAmFitAge, the outcome-trained ``second-generation'' block. The PCA--UMAP embedding of the clock outputs (Fig.~\ref{fig:umap}) reproduced Fig.~1b--e of the original paper. AltumAge and GrimAge2 follow the main age gradient, whereas DunedinPACE varies largely orthogonally to it, showing that pace-of-aging and age-level clocks capture different biology.
+
+Inference timing (Supplementary Fig.~\ref{fig:s-time}) confirmed that \texttt{pyaging} is fast on a CPU as well: Horvath2013 on 65{,}536 samples took \val{time-Horvath2013-py-65536}~s, against \val{time-Horvath2013-np-65536}~s for a plain NumPy dot product. For linear clocks the PyTorch backend therefore adds overhead on CPU; its advantage lies in GPU execution and in non-linear models. An independent NumPy implementation with the same weights reproduced the \texttt{pyaging} predictions to within $\val{maxdiff-Horvath2013}$ years for Horvath2013 and $\val{maxdiff-DNAmPhenoAge}$ years for DNAmPhenoAge, which validates the PyTorch re-implementation numerically.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig12_clock_clustermap.png}
+  \caption{Replication of Fig.~1a of \citet{camillo2024pyaging} on GSE40279: Spearman correlations among \PyClocks{} clocks, chronological age and our ElasticNet clock (out-of-fold), ordered by average-linkage hierarchical clustering.}
+  \label{fig:clustermap}
+\end{figure}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_umap_clocks.png}
+  \caption{Replication of Fig.~1b--e of \citet{camillo2024pyaging}: UMAP of the top five principal components of the standardised clock outputs, coloured by AltumAge, GrimAge2, DunedinPACE and chronological age.}
+  \label{fig:umap}
+\end{figure}
+
+\subsection{Epigenetic age acceleration}
+Age acceleration was moderately correlated between first-generation clocks (e.g.\ our model and ZhangEN) and weakly or negatively correlated with GrimAge2, DunedinPACE and DNAmTL (Supplementary Fig.~\ref{fig:s-aa}). Men showed significantly higher age acceleration than women for seven of the ten clocks, consistent with the original report on this cohort \citep{hannum2013}. The difference was \val{Hannum-sexdiff} years for Hannum ($q=$~\val{Hannum-sexq}), \val{GrimAge2-sexdiff} years for GrimAge2 ($q=$~\val{GrimAge2-sexq}) and \val{Horvath2013-sexdiff} years for Horvath2013 ($q=$~\val{Horvath2013-sexq}), and men had shorter estimated telomeres (DNAmTL, $q=$~\val{DNAmTL-sexq}). Our model (\val{ours-sexdiff} years, $q=$~\val{ours-sexq}) and AltumAge showed no sex difference. A clock trained to minimise age error in a sex-balanced cohort has little incentive to encode sex-specific ageing, which illustrates why age acceleration from different clocks should not be treated as interchangeable.
+
+\subsection{Biology of the selected CpGs (G6)}
+The most influential CpGs (Fig.~\ref{fig:cpgs}) include the best-established age-associated loci in blood: cg16867657 in \emph{ELOVL2} \citep{garagnani2012elovl2} and cg08097417 in \emph{KLF14}, both of which gain methylation steadily over the adult lifespan. At the level of individual CpGs, age-related methylation followed the classic genomic pattern (Supplementary Fig.~\ref{fig:s-island}). Of the 1{,}000 CpGs most positively correlated with age in the training set, \val{Island-unipos}\% lay in CpG islands against \val{Island-bg}\% of all analysed CpGs (odds ratio \IslandOR, $p=$~\IslandFisherP). Of the 1{,}000 most negatively correlated, only \val{Island-unineg}\% lay in islands and \val{Shore-unineg}\% and \val{OpenSea-unineg}\% in shores and open sea (OR for shore/open sea \LossOR, $p=$~\LossP). This mirrors the known age-related hypermethylation of Polycomb-target CpG islands and hypomethylation of CpG-poor regions \citep{teschendorff2010polycomb}. The multivariable clock, however, did not simply pick these top CpGs. Its gaining and losing CpGs were both enriched in CpG-island shores (\val{Shore-pos}\% and \val{Shore-neg}\% against \val{Shore-bg}\%; OR \ShoreOR, $p=$~\ShoreP), and its gaining CpGs were not enriched in islands (\val{Island-pos}\%). Highly correlated island CpGs are largely redundant, so the penalised regression favours CpGs that add complementary information, which illustrates why clock CpGs should not be read as a list of the ``most age-associated'' sites. Still, our CpG set overlapped strongly with published blood clocks (Table~\ref{tab:overlap}). It contains \val{Hannum-overlap} of the 71 Hannum CpGs (\val{Hannum-overlapfold}-fold enrichment) and \val{ZhangEN-overlap} ZhangEN CpGs (\val{ZhangEN-overlapfold}-fold), so an independently trained model converges on the same age-informative loci.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_top_cpg_trajectories.png}
+  \caption{$\beta$-values of the six CpGs with the largest standardised weights versus age (red: women, blue: men; black: LOWESS).}
+  \label{fig:cpgs}
+\end{figure}
+
+\begin{table}[tbp]
+  \centering
+  \caption{Overlap between the CpGs of our clock (\NClockCpGs{} CpGs) and those of published clocks, within the \NCpGs{} analysed CpGs (hypergeometric test).}
+  \label{tab:overlap}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Clock & Shared CpGs & Expected & Fold enrichment & $p$ \\
+    \midrule
+    Hannum & \val{Hannum-overlap} & \val{Hannum-overlapexp} & \val{Hannum-overlapfold} & \val{Hannum-overlapp} \\
+    Horvath2013 & \val{Horvath2013-overlap} & \val{Horvath2013-overlapexp} & \val{Horvath2013-overlapfold} & \val{Horvath2013-overlapp} \\
+    SkinAndBlood & \val{SkinAndBlood-overlap} & \val{SkinAndBlood-overlapexp} & \val{SkinAndBlood-overlapfold} & \val{SkinAndBlood-overlapp} \\
+    ZhangEN & \val{ZhangEN-overlap} & \val{ZhangEN-overlapexp} & \val{ZhangEN-overlapfold} & \val{ZhangEN-overlapp} \\
+    Lin & \val{Lin-overlap} & \val{Lin-overlapexp} & \val{Lin-overlapfold} & \val{Lin-overlapp} \\
+    Han & \val{Han-overlap} & \val{Han-overlapexp} & \val{Han-overlapfold} & \val{Han-overlapp} \\
+    YingCausAge & \val{YingCausAge-overlap} & \val{YingCausAge-overlapexp} & \val{YingCausAge-overlapfold} & \val{YingCausAge-overlapp} \\
+    DNAmPhenoAge & \val{DNAmPhenoAge-overlap} & \val{DNAmPhenoAge-overlapexp} & \val{DNAmPhenoAge-overlapfold} & \val{DNAmPhenoAge-overlapp} \\
+    GrimAge2 & \val{GrimAge2-overlap} & \val{GrimAge2-overlapexp} & \val{GrimAge2-overlapfold} & \val{GrimAge2-overlapp} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
