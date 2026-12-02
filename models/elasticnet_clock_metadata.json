@@ -1,0 +1,11 @@
+{
+  "intercept": -8.382543991607406,
+  "k": 10000,
+  "l1_ratio": 0.05,
+  "alpha": 0.19999999999999998,
+  "n_cpgs": 3176,
+  "training_samples": 524,
+  "seed": 42,
+  "dataset": "GSE40279",
+  "target": "chronological age (years)"
+}
