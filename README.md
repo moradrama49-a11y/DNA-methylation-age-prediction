@@ -2,7 +2,9 @@
 
 **Authors:** Rama Morad, Habiba Hesham, Loay Nasr (Nile University)
 
-**Paper:** [paper/main.pdf](paper/main.pdf) · **Notebook:** [notebooks/DNAm_age_prediction.ipynb](notebooks/DNAm_age_prediction.ipynb) · **Trained clock:** [models/](models/)
+**Website:** [moradrama49-a11y.github.io/DNA-methylation-age-prediction](https://moradrama49-a11y.github.io/DNA-methylation-age-prediction/) · **Paper:** [paper/main.pdf](paper/main.pdf) · **Notebook:** [notebooks/DNAm_age_prediction.ipynb](notebooks/DNAm_age_prediction.ipynb) · **Trained clock:** [models/](models/)
+
+> **Interactive website.** Learn the idea, follow the method step by step, explore every result, try the clock on any of the 132 test people, and browse every file of the project at **[moradrama49-a11y.github.io/DNA-methylation-age-prediction](https://moradrama49-a11y.github.io/DNA-methylation-age-prediction/)**.
 
 An ElasticNet epigenetic clock trained on whole-blood DNA methylation (GEO **GSE40279**, Illumina 450K, 656 adults aged 19–101). It is benchmarked against 40+ published aging clocks run through [`pyaging`](https://github.com/rsinghlab/pyaging) (de Lima Camillo, *Bioinformatics* 2024, [doi:10.1093/bioinformatics/btae200](https://doi.org/10.1093/bioinformatics/btae200)).
 
@@ -75,7 +77,7 @@ All figures are in [results/figures/](results/figures/) and all tables in [resul
 
 ## How the work is organised in git (branches)
 
-The project was built in seven branches. Each one is a self-contained step, and they were merged into `main` in this order. To see the history, run `git log --graph --oneline --first-parent main` (one line per merged branch) or `git log --graph --oneline` (every commit), or open *Insights → Network* on GitHub. Every branch can be checked out and explained on its own.
+The project was built in eight branches. Each one is a self-contained step, and they were merged into `main` in this order. To see the history, run `git log --graph --oneline --first-parent main` (one line per merged branch) or `git log --graph --oneline` (every commit), or open *Insights → Network* on GitHub. Every branch can be checked out and explained on its own.
 
 | # | Branch | What it adds | Notebook sections |
 |---|---|---|---|
@@ -86,6 +88,7 @@ The project was built in seven branches. Each one is a self-contained step, and 
 | 5 | `replication-biology` | Replication of `pyaging` Fig. 1a, 1b–e and 1g–h, age acceleration, biological interpretation of the clock CpGs | 12–16 |
 | 6 | `research-paper` | Summary, export of every number to LaTeX, the manuscript and its compiled PDF | 17 |
 | 7 | `documentation` | This README | — |
+| 8 | `project-website` | Interactive project website in `docs/`, published with GitHub Pages | — |
 
 Within each branch, every commit adds one sub-step: the notebook grows section by section together with the figures and tables that section produces.
 
@@ -114,6 +117,9 @@ DNA-methylation-age-prediction/
 │   ├── numbers.tex                   # every number in the paper, written by the notebook
 │   ├── table_benchmark.tex           # benchmark table rows, written by the notebook
 │   └── figures/                      # copies of results/figures used by the paper
+├── docs/
+│   ├── index.html                    # interactive project website (GitHub Pages)
+│   └── assets/                       # figures used by the website
 ├── requirements.txt                  # pinned pip dependencies (tested with Python 3.12)
 ├── environment.yml                   # conda environment (Python 3.12 + requirements.txt)
 ├── LICENSE
