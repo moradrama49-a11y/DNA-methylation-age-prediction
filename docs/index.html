@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA methylation age clock: project platform</title>
+<meta name="description" content="Interactive platform for a leakage-free ElasticNet epigenetic clock trained on GSE40279 and compared with 24 published clocks (pyaging).">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #ffffff; --band: #f3f6f5; --card: #ffffff; --line: rgba(16,40,47,0.12);
+    --ink: #10282f; --text: #2e3d42; --ink-2: #566b70; --accent: #b04e16; --accent-fill: #b04e16;
+    --hero: #10282f; --hero-text: #e9eeec; --hero-muted: #a9bcb8; --code-bg: #10282f; --code-text: #e9eeec;
+    --surface: #ffffff; --grid: #e7e7e7; --axis: #c2c2c2; --ref: #566b70;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+    --neutral: #9fb0ac; --neutral-soft: #d3dcda; --after: #2a7f75; --up: #ec4647; --down: #257de0; --bg-bar: #b8c4c1;
+    --pill: #e9eeec; --pill-on: #10282f; --pill-on-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0f1d22; --band: #12232a; --card: #162a31; --line: rgba(255,255,255,0.10);
+      --ink: #eef3f2; --text: #c9d4d2; --ink-2: #93a6a3; --accent: #f08a55; --accent-fill: #c4581b;
+      --hero: #0b1a1f; --hero-text: #eef3f2; --hero-muted: #93a6a3; --code-bg: #0b1a1f; --code-text: #e9eeec;
+      --surface: #14242a; --grid: #26393f; --axis: #3d5359; --ref: #93a6a3;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+      --neutral: #6f8480; --neutral-soft: #3a4d52; --after: #3fb3a4; --up: #eb6263; --down: #338ced; --bg-bar: #4b5f63;
+      --pill: #1d343c; --pill-on: #e9eeec; --pill-on-text: #10282f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  h1, h2, h3, h4 { color: var(--ink); line-height: 1.2; margin: 0 0 0.5em; }
+  h2 { font-size: 1.9rem; } h3 { font-size: 1.25rem; } h4 { font-size: 1.05rem; }
+  p { margin: 0 0 1em; }
+  button { font: inherit; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 0.88rem; }
+  /* app bar + tabs */
+  .appbar { position: sticky; top: 0; z-index: 20; background: var(--hero); border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .appbar .wrap { display: flex; align-items: center; gap: 20px; min-height: 58px; }
+  .brand { color: var(--hero-text); font-weight: 700; white-space: nowrap; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand .logo { width: 26px; height: 26px; border-radius: 50%; background: #c4581b; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 0.8rem; font-weight: 800; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; margin-left: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { background: none; border: 0; color: var(--hero-muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; font-size: 0.95rem; }
+  .tabs button:hover { color: var(--hero-text); background: rgba(255,255,255,0.06); }
+  .tabs button[aria-selected="true"] { color: var(--hero-text); background: rgba(255,255,255,0.12); font-weight: 600; }
+  .tabs button:focus-visible, .pills button:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tab { display: none; }
+  .tab.on { display: block; }
+  /* hero */
+  .hero { background: var(--hero); color: var(--hero-text); padding: 56px 0 72px; }
+  .eyebrow { color: var(--hero-muted); font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 14px; }
+  .hero h1 { color: var(--hero-text); font-size: clamp(2.1rem, 5vw, 3.3rem); max-width: 820px; }
+  .hero .lead { font-size: 1.15rem; max-width: 760px; opacity: 0.93; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .btn { display: inline-block; padding: 10px 17px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid rgba(255,255,255,0.25); color: var(--hero-text); background: none; cursor: pointer; }
+  .btn.primary { background: #b04e16; border-color: #b04e16; color: #fff; }
+  .btn.ghost { border-color: var(--line); color: var(--ink); }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: 0.4; cursor: default; filter: none; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -40px; position: relative; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; box-shadow: 0 6px 18px rgba(16,40,47,0.08); }
+  .tile .label { color: var(--ink-2); font-size: 0.9rem; }
+  .tile .value { color: var(--ink); font-size: 2.2rem; font-weight: 650; line-height: 1.15; margin: 4px 0; }
+  .tile .value small { font-size: 1.05rem; font-weight: 600; color: var(--ink-2); }
+  .tile .sub { color: var(--ink-2); font-size: 0.86rem; }
+  /* layout */
+  .page { padding: 44px 0 64px; }
+  .band { background: var(--band); }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+  .intro { font-size: 1.08rem; max-width: 820px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .split { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: start; }
+  .grid2 > *, .grid3 > *, .grid4 > *, .split > * { min-width: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+  .card h3, .card h4 { margin-bottom: 0.35em; }
+  .card p:last-child { margin-bottom: 0; }
+  a.card { display: block; text-decoration: none; color: var(--text); transition: border-color 0.1s; }
+  a.card:hover, a.card:focus-visible { border-color: var(--accent); }
+  a.card .go { color: var(--accent); font-weight: 600; font-size: 0.92rem; }
+  .num { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 6px; border-radius: 16px; background: var(--accent-fill); color: #fff; font-weight: 700; font-size: 0.9rem; margin-bottom: 10px; }
+  .note { border-radius: 12px; padding: 16px 20px; background: var(--card); border: 1px solid var(--line); }
+  .note strong { color: var(--ink); }
+  ul.facts { padding-left: 1.2em; margin: 0; } ul.facts li { margin-bottom: 0.45em; }
+  .section { margin-top: 40px; }
+  hr.sep { border: 0; border-top: 1px solid var(--line); margin: 40px 0; }
+  /* pills (sub tabs and toggles) */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+  .pills button { border: 1px solid var(--line); background: var(--pill); color: var(--ink); padding: 7px 14px; border-radius: 999px; cursor: pointer; font-size: 0.92rem; }
+  .pills button[aria-pressed="true"], .pills button[aria-selected="true"] { background: var(--pill-on); color: var(--pill-on-text); border-color: var(--pill-on); font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 10px; }
+  .controls .group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .controls .group > span { color: var(--ink-2); font-size: 0.88rem; }
+  .controls .pills { margin: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); padding: 5px 11px; border-radius: 999px; cursor: pointer; font-size: 0.88rem; color: var(--ink); }
+  .chip .sw { width: 14px; height: 3px; border-radius: 2px; }
+  .chip[aria-pressed="false"] { opacity: 0.55; }
+  .chip[aria-pressed="false"] .sw { background: var(--neutral) !important; }
+  input[type="range"] { width: 100%; accent-color: #c4581b; }
+  select, input[type="search"] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  /* charts */
+  .viz { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 8px; }
+  .viz + .viz { margin-top: 18px; }
+  .grid2 > .viz + .viz, .split > .viz + .viz { margin-top: 0; }
+  .chart-title { color: var(--ink); font-weight: 650; font-size: 0.97rem; margin: 0 0 2px; }
+  .chart-sub { color: var(--ink-2); font-size: 0.85rem; margin: 0 0 6px; }
+  .viz svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .viz svg:focus-visible, .viz g:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--ink-2); margin: 2px 0 4px; }
+  .legend .key { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .swatch { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
+  .legend .box { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+  .legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  .tip { position: absolute; pointer-events: none; z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.16); font-size: 0.84rem; color: var(--text); min-width: 150px; max-width: 260px; opacity: 0; transition: opacity 0.08s; }
+  .tip.on { opacity: 1; }
+  .tip .t-head { color: var(--ink-2); margin-bottom: 4px; }
+  .tip .t-row { display: flex; align-items: center; gap: 8px; }
+  .tip .t-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .tip .t-val { color: var(--ink); font-weight: 650; }
+  details.tv { margin-top: 6px; font-size: 0.86rem; }
+  details.tv summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; }
+  .tv-scroll { max-height: 280px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink); font-weight: 650; white-space: nowrap; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.ours td { color: var(--accent); font-weight: 650; }
+  .table-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; overflow-x: auto; }
+  figure { margin: 0; } figcaption { color: var(--ink-2); font-size: 0.86rem; margin-top: 8px; }
+  figure img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  /* big readouts */
+  .readout { display: flex; flex-wrap: wrap; gap: 14px; }
+  .readout .r { flex: 1 1 140px; background: var(--band); border-radius: 10px; padding: 12px 14px; }
+  .readout .r .l { color: var(--ink-2); font-size: 0.82rem; }
+  .readout .r .v { color: var(--ink); font-size: 1.7rem; font-weight: 650; line-height: 1.2; }
+  .readout .r .v small { font-size: 0.9rem; color: var(--ink-2); font-weight: 600; }
+  /* stepper */
+  .stepper { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px; }
+  .stepper button { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); padding: 7px 12px 7px 7px; border-radius: 999px; cursor: pointer; font-size: 0.9rem; }
+  .stepper button .d { width: 24px; height: 24px; border-radius: 50%; background: var(--pill); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
+  .stepper button[aria-selected="true"] { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+  .stepper button[aria-selected="true"] .d { background: var(--accent-fill); color: #fff; }
+  .step { display: none; } .step.on { display: block; }
+  .step-nav { display: flex; justify-content: space-between; margin-top: 26px; gap: 12px; }
+  .segbar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); }
+  .segbar div { display: flex; align-items: center; padding: 0 10px; color: #fff; font-weight: 650; font-size: 0.88rem; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .compare .card.bad { border-color: rgba(220,60,61,0.45); }
+  .compare .card.good { border-color: rgba(42,127,117,0.6); }
+  .tag { display: inline-block; font-size: 0.76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .tag.bad { background: rgba(220,60,61,0.14); color: #c03334; }
+  .tag.good { background: rgba(42,127,117,0.16); color: #1f6b62; }
+  @media (prefers-color-scheme: dark) { .tag.bad { color: #f08888; } .tag.good { color: #6fd0c3; } }
+  /* person explorer */
+  .person-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .flag { margin-top: 12px; }
+  /* files */
+  .files-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+  .files-toolbar input { flex: 1 1 260px; }
+  .file-group { margin-bottom: 26px; }
+  .file-group h3 { font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .file-row { display: grid; grid-template-columns: minmax(180px, 320px) 1fr auto; gap: 14px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .file-row:hover { background: var(--band); }
+  .file-row .path { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.86rem; color: var(--ink); word-break: break-all; }
+  .file-row .badge { font-size: 0.75rem; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+  /* Q&A */
+  details.qa { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 18px; margin-bottom: 10px; }
+  details.qa summary { cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--ink); }
+  details.qa[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  details.qa p { margin-bottom: 14px; }
+  .quiz-q { margin-bottom: 18px; }
+  .quiz-q .opts { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .quiz-q .opts button { text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+  .quiz-q .opts button.right { border-color: #2a7f75; background: rgba(42,127,117,0.14); }
+  .quiz-q .opts button.wrong { border-color: #dc3c3d; background: rgba(220,60,61,0.12); }
+  .quiz-q .fb { font-size: 0.9rem; margin-top: 6px; color: var(--ink-2); min-height: 1.4em; }
+  pre { background: var(--code-bg); color: var(--code-text); padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 0.84rem; line-height: 1.5; margin: 0; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  footer { background: var(--hero); color: var(--hero-muted); padding: 28px 0; font-size: 0.88rem; }
+  footer a { color: var(--hero-text); }
+  @media (max-width: 900px) {
+    .stats, .grid4 { grid-template-columns: 1fr 1fr; }
+    .grid2, .grid3, .split, .compare { grid-template-columns: 1fr; }
+    .file-row { grid-template-columns: 1fr; gap: 2px; }
+    .brand span.t { display: none; }
+  }
+  @media (max-width: 520px) { .tile { padding: 14px; } .tile .value { font-size: 1.7rem; } h2 { font-size: 1.55rem; } }
+  @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="wrap">
+    <a class="brand" href="#home"><span class="logo" aria-hidden="true">Me</span><span class="t">DNA methylation age clock</span></a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="home">Home</button>
+      <button role="tab" data-tab="learn">Learn</button>
+      <button role="tab" data-tab="method">Method</button>
+      <button role="tab" data-tab="results">Results</button>
+      <button role="tab" data-tab="explore">Explore</button>
+      <button role="tab" data-tab="files">Files</button>
+      <button role="tab" data-tab="qa">Q&amp;A</button>
+      <button role="tab" data-tab="team">Team</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ======================================================= HOME -->
+<section class="tab" id="tab-home" role="tabpanel">
+  <div class="hero">
+    <div class="wrap">
+      <div class="eyebrow">Nile University &middot; Course project &middot; December 2026</div>
+      <h1>Predicting biological age from DNA methylation</h1>
+      <p class="lead">We trained a leakage-free ElasticNet clock on the blood DNA methylation of 656 adults. On people it never saw, it predicts age within <strong>3.26 years</strong> on average, as accurately as the best of 24 published epigenetic clocks. This platform lets you learn the idea, follow the method and explore every result.</p>
+      <p class="muted" style="color:var(--hero-muted)">Rama Morad &middot; Habiba Hesham &middot; Loay Nasr</p>
+      <div class="buttons">
+        <a class="btn primary" href="#explore">Try the clock on a real person</a>
+        <a class="btn" href="#learn">Start with the basics</a>
+        <a class="btn" href="https://github.com/moradrama49-a11y/DNA-methylation-age-prediction">Code on GitHub</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="stats">
+      <div class="tile"><div class="label">Average error on unseen people</div><div class="value" data-k="mae"></div><div class="sub" data-k="mae-sub"></div></div>
+      <div class="tile"><div class="label">Correlation with real age</div><div class="value" data-k="r"></div><div class="sub" data-k="r-sub"></div></div>
+      <div class="tile"><div class="label">CpG sites in the final clock</div><div class="value" data-k="cpgs"></div><div class="sub">out of 470,043 measured</div></div>
+      <div class="tile"><div class="label">Published clocks compared</div><div class="value">24</div><div class="sub">run with pyaging on the same people</div></div>
+    </div>
+  </div>
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">The project in four steps</div>
+      <h2>Where do you want to start?</h2>
+      <div class="grid4" style="margin-top:18px">
+        <a class="card" href="#learn"><span class="num">1</span><h4>Learn the idea</h4><p>What DNA methylation is, and how it can tell age. Includes a one-CpG clock you control.</p><span class="go">Open Learn &rarr;</span></a>
+        <a class="card" href="#method/1"><span class="num">2</span><h4>See how we built it</h4><p>Six steps from raw data to a tested clock, with the real tuning results.</p><span class="go">Open Method &rarr;</span></a>
+        <a class="card" href="#results/ours"><span class="num">3</span><h4>Read what we found</h4><p>Accuracy, the comparison with 24 clocks, why clocks fail, and the biology.</p><span class="go">Open Results &rarr;</span></a>
+        <a class="card" href="#explore"><span class="num">4</span><h4>Try it yourself</h4><p>Pick any of the 132 test people and see what each clock predicts.</p><span class="go">Open Explore &rarr;</span></a>
+      </div>
+      <div class="section">
+        <div class="kicker">Main findings</div>
+        <h2>Six things we learned</h2>
+        <div class="grid2" style="margin-top:14px">
+          <a class="card" href="#results/bench"><h4>A simple, honest model is enough</h4><p>Our clock (3.26 years) ties AltumAge (3.22), IntrinClock (3.32) and ZhangEN (3.83), and beats every other independent clock.</p><span class="go">See the benchmark &rarr;</span></a>
+          <a class="card" href="#results/fail"><h4>A high correlation can hide a big error</h4><p>ABEC correlates with age at r = 0.92 but is 21.7 years off on average.</p><span class="go">See why clocks fail &rarr;</span></a>
+          <a class="card" href="#results/fail"><h4>Most failures are calibration</h4><p>Clocks squash the age scale; a 2-number fix takes ABEC from 21.7 to 3.8 years.</p><span class="go">See recalibration &rarr;</span></a>
+          <a class="card" href="#results/fail"><h4>Missing CpGs hurt</h4><p>EPIC-chip clocks find only 32 to 60% of their CpGs on 450K data.</p><span class="go">See probe coverage &rarr;</span></a>
+          <a class="card" href="#results/biology"><h4>The biology makes sense</h4><p>The strongest CpGs sit in KLF14 and ELOVL2, the best-known aging genes.</p><span class="go">See the biology &rarr;</span></a>
+          <a class="card" href="#results/replication"><h4>The pyaging paper replicates</h4><p>We reproduced its clock map, UMAP and speed test on an independent cohort.</p><span class="go">See the replication &rarr;</span></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= LEARN -->
+<section class="tab" id="tab-learn" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Learn</div>
+      <h2>DNA keeps a record of our age</h2>
+      <p class="intro">Everyone has two ages: calendar age, from the birthday, and biological age, how old the body really is. Small chemical tags on DNA change steadily as we age, so a blood sample can estimate age. Below: try a clock with one DNA spot, then look up any term.</p>
+
+      <div class="split" style="margin-top:22px">
+        <div class="viz" id="viz-elovl">
+          <p class="chart-title">Try it: a clock that reads only one CpG</p>
+          <p class="chart-sub">ELOVL2 CpG cg16867657 in all 656 people. Move the slider to set a methylation level.</p>
+          <div class="chart"></div>
+          <label class="small muted" for="elovl-slider">Methylation level (beta value)</label>
+          <input type="range" id="elovl-slider" step="0.005">
+        </div>
+        <div>
+          <div class="readout" style="margin-bottom:16px">
+            <div class="r"><div class="l">Methylation (beta)</div><div class="v" id="elovl-beta"></div></div>
+            <div class="r"><div class="l">Estimated age</div><div class="v" id="elovl-age"></div></div>
+          </div>
+          <p>This CpG gains methylation steadily with age (r = <span id="elovl-r"></span>). A straight line fitted on the 524 training people turns its value into an age.</p>
+          <p>On the 132 test people this one-CpG clock is off by <strong id="elovl-mae"></strong> years on average. Our full clock combines <strong>3,176</strong> CpGs and gets <strong>3.26</strong> years.</p>
+          <p class="small muted">This demo is a teaching illustration made for this site; it is not part of the paper.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="kicker">Glossary</div>
+        <h2>Every term in one place</h2>
+        <input type="search" id="gloss-search" placeholder="Search a term, e.g. leakage" aria-label="Search the glossary" style="width:100%;max-width:420px;margin:6px 0 18px">
+        <div class="grid3" id="gloss"></div>
+        <p class="muted" id="gloss-empty" hidden>No term matches your search.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= METHOD -->
+<section class="tab" id="tab-method" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Method</div>
+      <h2>From raw data to a tested clock, in six steps</h2>
+      <div class="stepper" role="tablist" aria-label="Method steps" id="stepper"></div>
+
+      <div class="step" data-step="1">
+        <div class="split">
+          <div class="viz" id="viz-cohort"><p class="chart-title">People per age group (n = 656)</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          <div>
+            <h3>1. Get the data</h3>
+            <p>We used <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE40279">GSE40279</a> from the public GEO database, published by Hannum et al. in 2013.</p>
+            <ul class="facts">
+              <li>Whole blood, measured on the Illumina 450K chip.</li>
+              <li>656 adults aged 19 to 101 (mean 64): 338 women and 318 men.</li>
+              <li>473,034 probes per person, plus age, sex, ethnicity and lab plate.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="step" data-step="2">
+        <h3>2. Clean the data and check quality</h3>
+        <div class="grid3" style="margin-top:14px">
+          <div class="card"><div class="kicker">Probes</div><h3>473,034 &rarr; 470,043</h3><p>We removed 2,991 non-CpG probes. GEO had already removed the X and Y chromosomes, and no probe was missing in more than 5% of people.</p></div>
+          <div class="card"><div class="kicker">Sex check</div><h3>AUC 0.996</h3><p>Methylation on normal chromosomes predicts sex almost perfectly. It flagged 2 people whose sex label is probably wrong.</p></div>
+          <div class="card"><div class="kicker">Batch check</div><h3>Plate is linked to age</h3><p>PCA and an ANOVA show the lab plate is partly linked to age. We keep this as a limitation.</p></div>
+        </div>
+      </div>
+
+      <div class="step" data-step="3">
+        <h3>3. Split once, and lock the test set away</h3>
+        <p class="intro">Before any modelling, the people were split 80/20, balanced by age group and sex so both parts cover ages 19 to 101. Every tuning decision used only the training part. The test part was used once, at the very end.</p>
+        <div class="segbar" role="img" aria-label="524 training people (80%) and 132 test people (20%)" style="margin:18px 0 8px">
+          <div style="flex:524;background:#2a7f75">524 train (80%)</div>
+          <div style="flex:132;background:#b04e16">132 test</div>
+        </div>
+        <p class="small muted">Train: used to choose CpGs and tune the model. Test: never seen until the final score.</p>
+      </div>
+
+      <div class="step" data-step="4">
+        <h3>4. Choose CpGs and fit ElasticNet, without leakage</h3>
+        <p class="intro">With 470,043 features and only 524 training people, plain regression has infinitely many answers. So the model works in two stages: a filter keeps the k CpGs most correlated with age, then ElasticNet, a linear regression with two penalties, picks and weights them. L1 sets most weights to zero; L2 keeps groups of correlated CpGs together.</p>
+        <div class="compare" style="margin-top:16px">
+          <div class="card bad"><span class="tag bad">Leaky (wrong)</span><h4>Filter first, then cross-validate</h4><p>The filter sees every person, including the ones later used for validation. The validation error looks better than it really is.</p></div>
+          <div class="card good"><span class="tag good">Leakage-free (ours)</span><h4>Re-fit the filter inside every fold</h4><p>In each of the 5 folds, the CpGs are chosen using only that fold's training people. Every validation score stays honest.</p></div>
+        </div>
+      </div>
+
+      <div class="step" data-step="5">
+        <div class="split">
+          <div class="viz" id="viz-heat"><p class="chart-title">Best cross-validated error (MAE, years) for each setting</p><p class="chart-sub">Darker means a larger error. Hover a cell for its value.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          <div>
+            <h3>5. Tune 1,050 settings</h3>
+            <p>We tried 7 filter sizes (k) &times; 6 penalty mixes (l1_ratio) &times; 25 penalty strengths (alpha), with 5-fold cross-validation on the training people.</p>
+            <ul class="facts">
+              <li>The best setting: <strong>k = 10,000, l1_ratio = 0.05, alpha = 0.20</strong>.</li>
+              <li>An almost pure ridge penalty (0.05) beat the pure lasso (1.0) at every filter size: the age signal is spread over many CpGs.</li>
+              <li>The final clock, refitted on all 524 training people, keeps <strong>3,176</strong> CpGs.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="step" data-step="6">
+        <div class="split">
+          <div>
+            <div class="viz" id="viz-pars"><p class="chart-title">How many CpGs does a good clock need? (test MAE, years)</p><p class="chart-sub">Ridge refits on the top-ranked CpGs of our clock.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          </div>
+          <div>
+            <h3>6. Test once, then double-check</h3>
+            <p>The final clock scored <strong>3.26 years</strong> on the 132 test people. To make sure this was not a lucky split, nested 5 &times; 5 cross-validation repeated the whole tuning five times:</p>
+            <div class="table-card"><table id="nested-table"><thead><tr><th>Outer fold</th><th class="n">k</th><th class="n">l1_ratio</th><th class="n">CpGs</th><th class="n">MAE (years)</th></tr></thead><tbody></tbody></table></div>
+            <p style="margin-top:12px">Mean <strong>3.19 &plusmn; 0.18 years</strong>. Then we ran 41 published clocks with pyaging on the same people and compared them with bootstrap intervals and Holm-corrected paired tests.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-nav">
+        <button class="btn ghost" id="step-prev">&larr; Previous step</button>
+        <button class="btn primary" id="step-next">Next step &rarr;</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= RESULTS -->
+<section class="tab" id="tab-results" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Results</div>
+      <h2>What we found</h2>
+      <div class="pills" role="tablist" aria-label="Result topics" id="res-pills">
+        <button role="tab" data-sub="ours">Our clock</button>
+        <button role="tab" data-sub="bench">Benchmark explorer</button>
+        <button role="tab" data-sub="fail">Why clocks fail</button>
+        <button role="tab" data-sub="biology">Biology</button>
+        <button role="tab" data-sub="replication">Replication</button>
+      </div>
+
+      <div class="sub" data-sub="ours">
+        <div class="split">
+          <div class="viz" id="viz-scatter"><p class="chart-title">Predicted vs real age, test set (n = 132)</p><p class="chart-sub">Each dot is one person the model never saw. Hover a dot.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          <div>
+            <div class="kicker">Our clock (G2)</div>
+            <h3>Our clock predicts age within 3.3 years</h3>
+            <p data-k="ours-text"></p>
+            <div class="readout" style="margin:14px 0">
+              <div class="r"><div class="l">Test MAE</div><div class="v" data-k="mae"></div></div>
+              <div class="r"><div class="l">Nested CV, all 656</div><div class="v" data-k="nested"></div></div>
+            </div>
+            <p>Training error is only 0.25 years, because with 470,043 features the model almost memorises its training people. That is why only the test set and nested CV count.</p>
+            <a class="btn ghost" href="#explore">Look at one person &rarr;</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub" data-sub="bench">
+        <p class="intro">All 24 published clocks that predict calendar age, plus ours. Switch the measure to see why correlation alone misleads: under "Correlation", ABEC looks excellent; under "Error", it is 21.7 years off.</p>
+        <div class="viz" id="viz-bench">
+          <div class="controls">
+            <div class="group"><span>Measure</span><div class="pills" data-ctl="metric"><button data-v="MAE" aria-pressed="true">Error (MAE)</button><button data-v="r" aria-pressed="false">Correlation (r)</button><button data-v="bias" aria-pressed="false">Bias</button></div></div>
+            <div class="group"><span>People</span><div class="pills" data-ctl="cohort"><button data-v="test" aria-pressed="true">Test set (132)</button><button data-v="all" aria-pressed="false">All 656</button></div></div>
+            <div class="group"><span>Show</span><div class="pills" data-ctl="overlap"><button data-v="all" aria-pressed="true">All clocks</button><button data-v="indep" aria-pressed="false">Hide clocks that saw this data</button></div></div>
+          </div>
+          <p class="chart-title" id="bench-title"></p>
+          <p class="chart-sub" id="bench-sub"></p>
+          <div class="chart"></div>
+          <details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details>
+        </div>
+        <div class="grid2" style="margin-top:18px">
+          <div class="note"><strong>Tied with the best.</strong> AltumAge, IntrinClock and ZhangEN are statistically tied with our clock (Holm-corrected p &ge; 0.30). Every other independent clock is significantly worse (p &le; 0.023).</div>
+          <div class="note"><strong>Two unfair scores.</strong> ZhangBLUP's 0.65 years means GSE40279 was very likely in its training data. Hannum was trained on this cohort, yet is +5.1 years off because GEO processed the data differently.</div>
+        </div>
+      </div>
+
+      <div class="sub" data-sub="fail">
+        <div class="split">
+          <div class="table-card"><table id="corr-table"><thead><tr><th>Clock</th><th>Built for</th><th class="n">Pearson r</th><th class="n">MAE (years)</th><th class="n">CpGs found</th></tr></thead><tbody></tbody></table></div>
+          <div><div class="kicker">Correlation vs error (G1)</div><h3>A high correlation can hide a big error</h3><p>Correlation only says that predictions rise with age. The error in years says whether the number can be trusted. Clocks built for another chip or another population shift or squash their predictions.</p></div>
+        </div>
+        <hr class="sep">
+        <div class="split">
+          <div>
+            <div class="viz" id="viz-mask">
+              <p class="chart-title">Error when a share of each clock's CpGs is hidden (MAE, years)</p>
+              <p class="chart-sub">Mean over repeated random masks. Use the slider or hover.</p>
+              <div class="legend"></div><div class="chart"></div>
+              <label class="small muted" for="mask-slider">Share of CpGs hidden</label>
+              <input type="range" id="mask-slider" min="0" max="9" step="1" value="5">
+              <details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details>
+            </div>
+          </div>
+          <div>
+            <div class="kicker">Probe coverage (G3)</div>
+            <h3>Missing CpGs make clocks fail</h3>
+            <p>Clocks built for the newer EPIC chip find only 32 to 60% of their CpGs on 450K data, and pyaging fills the missing ones with reference values without warning. We hid CpGs on purpose to measure the damage.</p>
+            <div class="readout"><div class="r"><div class="l" id="mask-share"></div><div class="v" id="mask-ours"></div></div><div class="r"><div class="l">Horvath2013</div><div class="v" id="mask-hv"></div></div></div>
+            <div class="viz" id="viz-cov" style="margin-top:16px"><p class="chart-title">Share of each clock's CpGs found on the chip</p><p class="chart-sub">Clocks below 99% only.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          </div>
+        </div>
+        <hr class="sep">
+        <div class="split">
+          <div class="viz" id="viz-bias">
+            <p class="chart-title">Mean error by age group (predicted minus real, years)</p>
+            <p class="chart-sub">Out-of-fold predictions for all 656 people. Turn clocks on and off.</p>
+            <div class="controls" id="bias-chips"></div>
+            <div class="chart"></div>
+            <details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details>
+          </div>
+          <div>
+            <div class="kicker">Bias and recalibration (G4)</div>
+            <h3>Clocks squash the age scale</h3>
+            <p>Most clocks predict young people too old and old people too young. Hannum is too high at almost every age. A simple fix with two numbers, fitted on the training people, removes most of the error: the signal is there, the scale is wrong.</p>
+            <div class="viz" id="viz-recal"><p class="chart-title">MAE before and after recalibration (years)</p><div class="legend"></div><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub" data-sub="biology">
+        <div class="split">
+          <div>
+            <div class="viz" id="viz-top"><p class="chart-title">The 12 strongest CpGs of our clock (scaled weight)</p><p class="chart-sub">Right: more methylation means older. Left: more methylation means younger.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+            <div class="viz" id="viz-island"><p class="chart-title">Where the 1,000 most age-related CpGs sit (% of each group)</p><div class="legend"></div><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+          </div>
+          <div>
+            <div class="kicker">Biology (G6)</div>
+            <h3>The selected CpGs make biological sense</h3>
+            <ul class="facts">
+              <li>The strongest CpGs sit in <strong>KLF14</strong> and <strong>ELOVL2</strong>, the best-known aging genes.</li>
+              <li>CpGs that gain methylation with age sit mostly in CpG islands (73%); those that lose it sit in shores (48%) and open sea (40%). This is the classic aging pattern.</li>
+              <li data-k="overlap"></li>
+            </ul>
+            <figure style="margin-top:18px"><img src="assets/fig16_top_cpg_trajectories.png" alt="Methylation against age for the six most influential CpGs, with KLF14 and ELOVL2 rising steadily." loading="lazy"><figcaption>The six most influential CpGs against age; red women, blue men (project figure 16).</figcaption></figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub" data-sub="replication">
+        <div class="split">
+          <figure><img src="assets/fig12_clock_clustermap.png" alt="Heatmap of Spearman correlations between 41 clock outputs, clustered so that similar clocks sit together." loading="lazy"><figcaption>Spearman correlation between 41 clock outputs on all 656 people (project figure 12; pyaging Fig. 1a).</figcaption></figure>
+          <div>
+            <div class="kicker">Replication</div>
+            <h3>We reproduced the pyaging analyses</h3>
+            <ul class="facts">
+              <li><strong>Fig. 1a, clock map:</strong> clocks of calendar age form one tight block; telomere, pace-of-aging and mitotic clocks form their own.</li>
+              <li><strong>Fig. 1b&ndash;e, UMAP:</strong> the outputs of 41 clocks show the same partial disagreement between AltumAge, GrimAge2 and DunedinPACE.</li>
+              <li><strong>Fig. 1g&ndash;h, speed:</strong> pyaging matches our own NumPy code to 10<sup>&minus;13</sup> years and scores 65,536 samples in about 0.5 s on a CPU.</li>
+              <li><strong>Not replicated:</strong> Fig. 1f needs a stem-cell reprogramming dataset, outside our blood-aging question.</li>
+            </ul>
+          </div>
+        </div>
+        <figure style="margin-top:22px"><img src="assets/fig13_umap_clocks.png" alt="UMAP maps of all 656 people built from 41 clock outputs, coloured by four different clocks." loading="lazy"><figcaption>UMAP of the 41 clock outputs, coloured by four clocks (project figure 13; pyaging Fig. 1b&ndash;e).</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= EXPLORE -->
+<section class="tab" id="tab-explore" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Explore</div>
+      <h2>Try the clock on a real person</h2>
+      <p class="intro">Pick any of the 132 test people. None of them were used to train the clock. See what our clock and six published clocks predict, and which CpGs pushed our prediction up or down.</p>
+      <div class="person-head">
+        <label class="small muted" for="person-select">Person</label>
+        <select id="person-select"></select>
+        <button class="btn ghost" data-pick="prev">&larr;</button>
+        <button class="btn ghost" data-pick="next">&rarr;</button>
+        <button class="btn ghost" data-pick="random">Random</button>
+        <button class="btn ghost" data-pick="worst">Biggest error</button>
+        <button class="btn ghost" data-pick="young">Youngest</button>
+        <button class="btn ghost" data-pick="old">Oldest</button>
+      </div>
+      <div class="readout" id="person-readout"></div>
+      <div class="note flag" id="person-flag" hidden></div>
+      <div class="grid2" style="margin-top:18px">
+        <div class="viz" id="viz-clocks"><p class="chart-title">What each clock predicts for this person (years)</p><p class="chart-sub">The dashed line is the real age.</p><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+        <div class="viz" id="viz-contrib"><p class="chart-title">How our clock reached its prediction (years)</p><p class="chart-sub" id="contrib-sub"></p><div class="legend"></div><div class="chart"></div><details class="tv"><summary>Show as a table</summary><div class="tv-scroll"></div></details></div>
+      </div>
+      <p class="small muted" style="margin-top:12px">Our clock starts from the age it would give an average training person (<span data-k="baseline"></span> years). Each CpG then pushes the prediction older or younger, depending on how far that person's methylation is from the average. No single CpG moves it much: the signal is spread over all 3,176.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= FILES -->
+<section class="tab" id="tab-files" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Files</div>
+      <h2>Every file in the project</h2>
+      <p class="intro">Every file of the repository on GitHub, plus the large data files that the notebook downloads itself. Search, or click a file to open it on GitHub.</p>
+      <div class="files-toolbar">
+        <input type="search" id="file-search" placeholder="Search files, e.g. benchmark" aria-label="Search files">
+        <div class="pills" id="file-pills" style="margin:0"></div>
+      </div>
+      <div id="file-list"></div>
+      <p class="muted" id="file-empty" hidden>No file matches your search.</p>
+      <div class="note" style="margin-top:18px"><strong>How it connects:</strong> the notebook reads data/, builds the clock and saves it in models/, writes every result to results/ and every number to paper/numbers.tex; the paper turns those into main.pdf.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= Q&A -->
+<section class="tab" id="tab-qa" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <div class="kicker">Questions and answers</div>
+          <h2>Questions people ask</h2>
+          <p class="muted">Click a question to reveal its answer.</p>
+          <div id="qa-list"></div>
+        </div>
+        <div>
+          <div class="kicker">Test yourself</div>
+          <h2>Quick quiz</h2>
+          <p class="muted" id="quiz-score">Answer the questions below.</p>
+          <div id="quiz"></div>
+          <button class="btn ghost" id="quiz-reset">Start again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= TEAM -->
+<section class="tab" id="tab-team" role="tabpanel">
+  <div class="page">
+    <div class="wrap">
+      <div class="kicker">Team</div>
+      <h2>Who we are</h2>
+      <div class="grid3" style="margin-top:14px">
+        <div class="card"><h3>Rama Morad</h3><p class="muted">Nile University</p></div>
+        <div class="card"><h3>Habiba Hesham</h3><p class="muted">Nile University</p></div>
+        <div class="card"><h3>Loay Nasr</h3><p class="muted">Nile University</p></div>
+      </div>
+      <div class="grid2 section">
+        <div>
+          <h3>Run it yourself</h3>
+          <pre><code>git clone https://github.com/moradrama49-a11y/DNA-methylation-age-prediction.git
+cd DNA-methylation-age-prediction
+conda env create -f environment.yml
+conda activate dnam-age
+jupyter lab notebooks/DNAm_age_prediction.ipynb</code></pre>
+          <p class="small muted" style="margin-top:10px">Python 3.12, about 16 GB of RAM, no GPU. The first run downloads about 2.2 GB and takes 40 to 45 minutes.</p>
+        </div>
+        <div>
+          <h3>Use the trained clock</h3>
+          <pre><code>import json, pandas as pd
+
+coef = pd.read_csv("models/elasticnet_clock_coefficients.csv", index_col=0)
+meta = json.load(open("models/elasticnet_clock_metadata.json"))
+
+def predict_age(betas: pd.DataFrame) -&gt; pd.Series:
+    # rows = samples, columns = CpG IDs
+    X = betas.reindex(columns=coef.index).fillna(coef["train_mean_beta"])
+    return meta["intercept"] + X @ coef["weight_beta_scale"]</code></pre>
+        </div>
+      </div>
+      <div class="section">
+        <h3>Key references</h3>
+        <ul class="facts">
+          <li>de Lima Camillo LP (2024). pyaging: a Python-based compendium of GPU-optimized aging clocks. <em>Bioinformatics</em> 40(4):btae200. <a href="https://doi.org/10.1093/bioinformatics/btae200">doi:10.1093/bioinformatics/btae200</a></li>
+          <li>Hannum G et al. (2013). Genome-wide methylation profiles reveal quantitative views of human aging rates. <em>Molecular Cell</em> 49:359&ndash;367. <a href="https://doi.org/10.1016/j.molcel.2012.10.016">doi:10.1016/j.molcel.2012.10.016</a></li>
+          <li>Horvath S (2013). DNA methylation age of human tissues and cell types. <em>Genome Biology</em> 14:R115. <a href="https://doi.org/10.1186/gb-2013-14-10-r115">doi:10.1186/gb-2013-14-10-r115</a></li>
+          <li>Zou H, Hastie T (2005). Regularization and variable selection via the elastic net. <em>Journal of the Royal Statistical Society B</em> 67:301&ndash;320.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">Data: <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE40279">GEO GSE40279</a> (Hannum et al., 2013). Code under the MIT licence at <a href="https://github.com/moradrama49-a11y/DNA-methylation-age-prediction">github.com/moradrama49-a11y/DNA-methylation-age-prediction</a>.</div>
+</footer>
+
+<script id="site-data" type="application/json">{"cohort":{"decades":["<30","30s","40s","50s","60s","70s","80s","90+"],"female":[5,9,33,73,92,76,45,5],"male":[7,14,41,65,75,66,42,8]},"people":[{"id":1,"gsm":"GSM989827","age":67,"sex":"Female","pred":63.41,"top":[["cg18779283","LIMD1",-0.27],["cg22517995","ZNF382",0.18],["cg05880137","",0.17],["cg20367218","CD248",-0.16],["cg07044619","SPNS1",0.16],["cg13149736","LYPD6B",-0.16],["cg09594708","PPP1R3E",0.15],["cg10139476","",0.14]],"rest":-0.79,"clocks":[63.5,52.2,67.1,66.5,60.7,41.9],"flag":null},{"id":2,"gsm":"GSM989829","age":66,"sex":"Female","pred":67.17,"top":[["cg05507654","",-0.21],["cg14010720","PTK6",-0.19],["cg03168008","RALY",0.17],["cg17243289","SMAD2",0.16],["cg08322234","MSI2",-0.16],["cg13697378","DIRAS3",0.16],["cg20348746","",0.15],["cg09879107","CNR1",0.14]],"rest":2.98,"clocks":[60.3,62.6,69.0,64.5,61.3,43.8],"flag":null},{"id":3,"gsm":"GSM989830","age":64,"sex":"Female","pred":66.56,"top":[["cg16181396","ZIC1",0.32],["cg05507654","",-0.26],["cg08993878","",0.24],["cg17757602","",0.2],["cg03885664","BBS2",-0.19],["cg00058879","CACNA1I",-0.18],["cg03168008","RALY",0.16],["cg01253676","TAPBP",-0.15]],"rest":2.44,"clocks":[60.8,54.2,68.9,66.8,60.5,42.2],"flag":null},{"id":4,"gsm":"GSM989832","age":87,"sex":"Female","pred":79.45,"top":[["cg04383128","",0.4],["cg01841839","",0.36],["cg10640944","PAM",0.35],["cg15707833","",0.34],["cg02970836","",0.34],["cg14506657","",0.32],["cg19155932","C20orf85",-0.32],["cg24531022","PAM",0.3]],"rest":13.37,"clocks":[69.8,77.0,84.2,85.6,73.0,49.5],"flag":null},{"id":5,"gsm":"GSM989835","age":73,"sex":"Female","pred":74.89,"top":[["cg03168008","RALY",0.28],["cg22285878","KLF14",0.24],["cg07955995","KLF14",0.22],["cg08993878","",0.19],["cg06155229","PMPCB",-0.19],["cg01528542","",0.17],["cg09879107","CNR1",0.17],["cg02328239","GDNF",0.17]],"rest":9.66,"clocks":[66.6,66.2,79.9,72.9,68.0,44.8],"flag":null},{"id":6,"gsm":"GSM989858","age":73,"sex":"Male","pred":85.31,"top":[["cg25584930","AP3B2",1.01],["cg16181396","ZIC1",0.8],["cg21882300","",-0.75],["cg14506657","",0.71],["cg21572722","ELOVL2",0.69],["cg13026773","FAM108C1",0.68],["cg05203217","KCNS1",0.67],["cg11667020","NKX2-4",0.62]],"rest":16.91,"clocks":[69.8,79.3,87.4,93.6,85.9,55.0],"flag":"outlier:2.5"},{"id":7,"gsm":"GSM989863","age":101,"sex":"Female","pred":91.58,"top":[["cg06158227","TUBGCP4",0.45],["cg13149736","LYPD6B",0.44],["cg06392169","IRF4",0.34],["cg05203217","KCNS1",0.32],["cg16867657","ELOVL2",0.29],["cg02204637","",0.29],["cg13026773","FAM108C1",0.28],["cg08097417","KLF14",0.28]],"rest":24.9,"clocks":[99.4,84.2,98.7,103.0,82.8,54.6],"flag":null},{"id":8,"gsm":"GSM989865","age":84,"sex":"Female","pred":82.68,"top":[["cg24531022","PAM",0.22],["cg15707833","",0.21],["cg10640944","PAM",0.21],["cg01528542","",0.21],["cg13558371","CRB2",0.21],["cg08993878","",0.2],["cg01844642","GPR62",0.2],["cg02924487","TP73",0.19]],"rest":17.05,"clocks":[79.5,73.9,81.5,87.3,76.9,49.1],"flag":null},{"id":9,"gsm":"GSM989866","age":85,"sex":"Female","pred":79.35,"top":[["cg01910639","S100A6",0.3],["cg15243034","USP35",0.3],["cg15853350","",0.3],["cg17508941","",0.27],["cg23227285","RPA3",0.23],["cg25584930","AP3B2",0.23],["cg02204637","",0.23],["cg10640944","PAM",0.23]],"rest":13.28,"clocks":[83.8,72.6,79.9,83.8,74.5,48.3],"flag":null},{"id":10,"gsm":"GSM989871","age":87,"sex":"Male","pred":82.55,"top":[["cg02452500","",0.36],["cg08097417","KLF14",0.32],["cg14361627","KLF14",0.3],["cg07955995","KLF14",0.26],["cg23227285","RPA3",0.24],["cg14506657","",0.22],["cg24079702","FHL2",0.22],["cg08540945","",0.21]],"rest":16.45,"clocks":[83.7,78.2,90.6,88.2,78.6,58.0],"flag":null},{"id":11,"gsm":"GSM989876","age":53,"sex":"Male","pred":59.3,"top":[["cg10640944","PAM",0.47],["cg06158227","TUBGCP4",0.42],["cg24531022","PAM",0.41],["cg15707833","",0.26],["cg20367218","CD248",-0.19],["cg21296230","GREM1",0.19],["cg27599792","PCDHGA4",-0.19],["cg23328622","SNAP25",0.19]],"rest":-6.24,"clocks":[57.7,59.7,65.5,57.0,54.3,38.4],"flag":null},{"id":12,"gsm":"GSM989883","age":57,"sex":"Female","pred":67.49,"top":[["cg17757602","",1.08],["cg15936446","",0.61],["cg01366595","",0.44],["cg14361627","KLF14",0.28],["cg10804656","",-0.24],["cg07181952","ACAP3",-0.22],["cg07073120","DCXR",0.22],["cg27599792","PCDHGA4",-0.22]],"rest":1.56,"clocks":[57.5,65.4,70.5,67.1,64.4,45.8],"flag":null},{"id":13,"gsm":"GSM989884","age":76,"sex":"Female","pred":76.35,"top":[["cg02328239","GDNF",0.26],["cg01528542","",0.25],["cg13327545","",0.23],["cg02812142","ACMSD",-0.22],["cg26234644","TMEM220",-0.22],["cg02924487","TP73",0.22],["cg17320698","MPPED2",-0.21],["cg03032497","",0.21]],"rest":11.85,"clocks":[74.3,76.0,78.2,79.0,74.6,47.6],"flag":null},{"id":14,"gsm":"GSM989886","age":54,"sex":"Male","pred":55.41,"top":[["cg02481950","METTL9",0.28],["cg08097417","KLF14",-0.25],["cg17216759","CD47",0.19],["cg14361627","KLF14",-0.17],["cg09542154","",-0.15],["cg20367218","CD248",-0.15],["cg10172783","NAGS",0.14],["cg04986675","PGCP",0.14]],"rest":-8.61,"clocks":[55.3,57.4,59.3,51.2,52.2,38.5],"flag":null},{"id":15,"gsm":"GSM989889","age":62,"sex":"Male","pred":65.39,"top":[["cg02481950","METTL9",-0.53],["cg04595479","LOC100188947",0.49],["cg01844642","GPR62",0.46],["cg22108374","CCDC33",-0.46],["cg14066645","TEX14",-0.41],["cg05203217","KCNS1",-0.41],["cg21874213","NRG2",-0.4],["cg16008966","",-0.4]],"rest":3.07,"clocks":[56.2,57.4,66.4,63.2,53.0,43.8],"flag":null},{"id":16,"gsm":"GSM989897","age":73,"sex":"Female","pred":67.78,"top":[["cg27343616","PCSK2",0.32],["cg15707833","",0.26],["cg19260430","",-0.23],["cg13149736","LYPD6B",0.23],["cg22777186","PKNOX2",-0.22],["cg20367218","CD248",-0.2],["cg17320698","MPPED2",-0.2],["cg21632975","NOVA2",-0.19]],"rest":4.04,"clocks":[58.9,69.0,71.5,68.1,65.3,41.9],"flag":null},{"id":17,"gsm":"GSM989903","age":68,"sex":"Female","pred":74.96,"top":[["cg03032497","",0.44],["cg04521765","LOXL4",0.42],["cg01717649","",-0.41],["cg08097417","KLF14",-0.34],["cg06912939","SMO",0.34],["cg14361627","KLF14",-0.33],["cg10364115","LFNG",-0.26],["cg20107346","",0.24]],"rest":10.88,"clocks":[65.4,65.7,69.9,75.2,63.3,44.1],"flag":null},{"id":18,"gsm":"GSM989905","age":73,"sex":"Female","pred":77.21,"top":[["cg00997280","",0.42],["cg08097417","KLF14",0.42],["cg26178272","MOXD1",-0.39],["cg14361627","KLF14",0.37],["cg16181396","ZIC1",0.36],["cg26234644","TMEM220",-0.29],["cg07955995","KLF14",0.29],["cg10139476","",0.27]],"rest":11.78,"clocks":[69.0,75.7,80.3,84.1,75.2,49.3],"flag":null},{"id":19,"gsm":"GSM989909","age":65,"sex":"Female","pred":66.06,"top":[["cg26005082","MIR7-3",0.35],["cg08993878","",0.26],["cg08097417","KLF14",-0.25],["cg14361627","KLF14",-0.22],["cg09748749","ASL",0.2],["cg15853350","",0.19],["cg19260430","",-0.19],["cg06158227","TUBGCP4",0.18]],"rest":1.57,"clocks":[71.0,65.1,71.3,65.8,61.1,40.7],"flag":null},{"id":20,"gsm":"GSM989910","age":89,"sex":"Male","pred":86.2,"top":[["cg06639320","FHL2",0.33],["cg24436715","",0.32],["cg24079702","FHL2",0.29],["cg02970836","",0.29],["cg14361627","KLF14",0.27],["cg22454769","FHL2",0.27],["cg15693572","",-0.27],["cg19509330","TFAP2D",0.22]],"rest":20.48,"clocks":[83.3,79.4,90.3,96.5,82.9,54.9],"flag":null},{"id":21,"gsm":"GSM989912","age":66,"sex":"Male","pred":62.92,"top":[["cg13149736","LYPD6B",0.23],["cg17320698","MPPED2",-0.22],["cg11067179","CD248",-0.22],["cg08322234","MSI2",-0.21],["cg24436715","",0.2],["cg05880137","",0.19],["cg03225003","NPHP4",-0.18],["cg27130665","LRRC4C",0.18]],"rest":-1.03,"clocks":[57.3,60.5,67.7,62.8,63.1,43.1],"flag":null},{"id":22,"gsm":"GSM989921","age":85,"sex":"Male","pred":79.27,"top":[["cg14361627","KLF14",0.3],["cg06158227","TUBGCP4",0.3],["cg22682373","KIAA0528",0.27],["cg17320698","MPPED2",-0.24],["cg10789314","",0.23],["cg03885664","BBS2",-0.23],["cg07073120","DCXR",0.2],["cg23939642","SLC38A10",0.2]],"rest":14.24,"clocks":[83.2,76.5,85.1,84.3,73.0,50.0],"flag":null},{"id":23,"gsm":"GSM989924","age":59,"sex":"Male","pred":59.45,"top":[["cg13149736","LYPD6B",-0.22],["cg16181396","ZIC1",-0.22],["cg00058879","CACNA1I",-0.19],["cg10418289","MMP14",0.18],["cg04986675","PGCP",0.17],["cg08541518","BAI3",-0.16],["cg06158227","TUBGCP4",0.15],["cg03225003","NPHP4",0.14]],"rest":-4.39,"clocks":[60.6,59.2,64.7,59.5,56.0,40.2],"flag":null},{"id":24,"gsm":"GSM989930","age":51,"sex":"Male","pred":52.41,"top":[["cg08097417","KLF14",-0.3],["cg04383128","",-0.27],["cg14361627","KLF14",-0.22],["cg27549720","HTR6",-0.22],["cg10804656","",-0.21],["cg06158227","TUBGCP4",0.21],["cg02481950","METTL9",-0.18],["cg18064714","SP8",-0.18]],"rest":-10.19,"clocks":[47.9,51.7,58.9,50.1,51.9,37.6],"flag":null},{"id":25,"gsm":"GSM989934","age":78,"sex":"Male","pred":76.51,"top":[["cg02970836","",0.66],["cg13149736","LYPD6B",0.54],["cg03032497","",0.39],["cg06392169","IRF4",0.38],["cg23328622","SNAP25",0.33],["cg09879107","CNR1",0.3],["cg05203217","KCNS1",0.28],["cg21874213","NRG2",0.26]],"rest":9.38,"clocks":[75.3,75.2,84.2,81.9,74.2,50.6],"flag":null},{"id":26,"gsm":"GSM989940","age":46,"sex":"Male","pred":53.73,"top":[["cg21296230","GREM1",0.4],["cg10804656","",-0.35],["cg00940560","MBOAT4",-0.33],["cg21632975","NOVA2",0.32],["cg25478614","SST",0.32],["cg21868031","CD46",-0.27],["cg09879107","CNR1",-0.27],["cg02924487","TP73",-0.26]],"rest":-9.8,"clocks":[47.4,52.7,58.9,49.5,49.7,38.2],"flag":null},{"id":27,"gsm":"GSM989942","age":74,"sex":"Male","pred":72.96,"top":[["cg09879107","CNR1",0.35],["cg04986675","PGCP",0.24],["cg07181952","ACAP3",0.2],["cg15693572","",-0.18],["cg02650266","",0.18],["cg02970836","",-0.17],["cg18779283","LIMD1",0.17],["cg10640944","PAM",0.16]],"rest":8.04,"clocks":[73.6,70.9,79.5,76.0,71.2,48.3],"flag":null},{"id":28,"gsm":"GSM989948","age":45,"sex":"Male","pred":46.07,"top":[["cg08097417","KLF14",-0.32],["cg10804656","",-0.26],["cg05507654","",-0.21],["cg14361627","KLF14",-0.2],["cg04383128","",-0.2],["cg03193472","",-0.19],["cg06171420","",-0.18],["cg00058879","CACNA1I",-0.18]],"rest":-16.16,"clocks":[45.8,46.2,54.9,41.5,42.4,35.9],"flag":null},{"id":29,"gsm":"GSM989953","age":71,"sex":"Male","pred":71.96,"top":[["cg10640944","PAM",0.23],["cg17272563","PRRT1",0.22],["cg01667837","GPR37",0.22],["cg20531020","SLC16A3",-0.22],["cg06639320","FHL2",0.2],["cg16867657","ELOVL2",0.2],["cg09014329","FAM171A2",0.2],["cg22454769","FHL2",0.2]],"rest":6.72,"clocks":[68.4,70.2,80.2,76.9,70.4,49.5],"flag":null},{"id":30,"gsm":"GSM989962","age":58,"sex":"Male","pred":59.94,"top":[["cg06155229","PMPCB",-0.36],["cg23939642","SLC38A10",-0.16],["cg25742037","INS-IGF2",0.15],["cg20348746","",0.15],["cg06158227","TUBGCP4",-0.14],["cg00058879","CACNA1I",-0.14],["cg13612317","KIF5B",0.13],["cg21632975","NOVA2",-0.12]],"rest":-3.55,"clocks":[58.5,63.6,68.7,59.9,60.4,42.6],"flag":null},{"id":31,"gsm":"GSM989963","age":64,"sex":"Female","pred":61.08,"top":[["cg14066645","TEX14",-0.28],["cg08097417","KLF14",-0.2],["cg04158367","GFI1",0.15],["cg14361627","KLF14",-0.15],["cg22950598","GDF11",-0.14],["cg16917406","UBE2QP1",0.12],["cg02447229","TMEM181",0.12],["cg06893273","",-0.12]],"rest":-2.4,"clocks":[62.5,65.0,68.8,60.1,61.3,41.3],"flag":null},{"id":32,"gsm":"GSM989965","age":49,"sex":"Male","pred":47.77,"top":[["cg08097417","KLF14",-0.31],["cg14361627","KLF14",-0.23],["cg21476940","ITLN1",-0.21],["cg16008966","",-0.19],["cg06639320","FHL2",-0.19],["cg10804656","",-0.19],["cg14120215","SDS",-0.17],["cg05923226","CCDC105",-0.16]],"rest":-14.56,"clocks":[49.0,49.9,55.6,45.3,46.7,36.6],"flag":null},{"id":33,"gsm":"GSM989971","age":61,"sex":"Female","pred":64.74,"top":[["cg08097417","KLF14",-0.34],["cg14361627","KLF14",-0.29],["cg21476940","ITLN1",-0.28],["cg17364672","NPFFR1",-0.26],["cg02452500","",-0.25],["cg03399905","ANKRD34C",-0.21],["cg03885664","BBS2",-0.2],["cg06639320","FHL2",-0.2]],"rest":2.8,"clocks":[62.0,62.1,69.3,63.2,58.6,44.1],"flag":null},{"id":34,"gsm":"GSM989974","age":65,"sex":"Male","pred":65.83,"top":[["cg17757602","",0.25],["cg22637865","TTLL1",-0.2],["cg04383128","",-0.2],["cg07073120","DCXR",0.2],["cg08993878","",0.18],["cg00058879","CACNA1I",-0.18],["cg00940560","MBOAT4",-0.16],["cg15830864","RNF220",0.16]],"rest":1.81,"clocks":[64.0,67.9,73.3,69.9,67.4,44.3],"flag":null},{"id":35,"gsm":"GSM989990","age":56,"sex":"Male","pred":55.75,"top":[["cg25742037","INS-IGF2",0.26],["cg18633600","LRTM2",-0.24],["cg08097417","KLF14",-0.24],["cg03032497","",0.23],["cg04383128","",-0.2],["cg25584930","AP3B2",-0.19],["cg17243289","SMAD2",-0.19],["cg16008966","",-0.18]],"rest":-7.46,"clocks":[56.3,53.4,65.5,53.9,55.7,40.2],"flag":null},{"id":36,"gsm":"GSM989994","age":47,"sex":"Female","pred":48.45,"top":[["cg08097417","KLF14",-0.29],["cg14361627","KLF14",-0.25],["cg04986675","PGCP",0.2],["cg04383128","",-0.18],["cg22950598","GDF11",-0.17],["cg01528542","",-0.17],["cg11067179","CD248",-0.17],["cg03619256","ATXN7L1",0.17]],"rest":-14.67,"clocks":[49.0,47.8,53.1,46.2,50.2,36.4],"flag":null},{"id":37,"gsm":"GSM989997","age":38,"sex":"Male","pred":39.78,"top":[["cg10804656","",-0.23],["cg00058879","CACNA1I",-0.2],["cg06639320","FHL2",-0.2],["cg14034476","C19orf28",-0.2],["cg22454769","FHL2",-0.19],["cg05823823","ITPR2",0.19],["cg16867657","ELOVL2",-0.19],["cg04986675","PGCP",0.19]],"rest":-23.37,"clocks":[39.2,38.3,51.5,31.9,37.6,32.2],"flag":null},{"id":38,"gsm":"GSM990000","age":80,"sex":"Male","pred":76.53,"top":[["cg16295725","ZNF518B",0.32],["cg16181396","ZIC1",0.25],["cg13221458","SOD2",0.24],["cg03032497","",0.24],["cg06155229","PMPCB",-0.23],["cg22637865","TTLL1",-0.23],["cg07656922","SLC38A10",-0.23],["cg22032366","HMGN3",-0.23]],"rest":12.44,"clocks":[77.8,81.0,86.4,82.2,75.9,52.3],"flag":null},{"id":39,"gsm":"GSM990004","age":67,"sex":"Male","pred":64.17,"top":[["cg18779283","LIMD1",-0.23],["cg12402251","CALB1",0.21],["cg15693572","",-0.19],["cg04383128","",0.17],["cg22285878","KLF14",0.16],["cg14361627","KLF14",0.16],["cg07073120","DCXR",-0.15],["cg09143195","CNTN1",-0.15]],"rest":0.22,"clocks":[65.3,66.3,72.3,64.7,63.2,43.2],"flag":null},{"id":40,"gsm":"GSM990005","age":84,"sex":"Male","pred":78.23,"top":[["cg04749646","MARCH4",0.32],["cg07171111","",0.29],["cg13149736","LYPD6B",0.27],["cg15707833","",0.25],["cg06211255","FRMD8",-0.22],["cg17757602","",0.21],["cg02650266","",0.2],["cg04158367","GFI1",0.2]],"rest":12.72,"clocks":[78.8,80.0,85.1,85.5,76.6,48.1],"flag":null},{"id":41,"gsm":"GSM990007","age":70,"sex":"Female","pred":68.22,"top":[["cg06158227","TUBGCP4",0.16],["cg01844642","GPR62",0.16],["cg08993878","",0.15],["cg04986675","PGCP",-0.15],["cg10804656","",0.14],["cg17757602","",0.14],["cg08719712","KLF14",0.13],["cg25584930","AP3B2",0.13]],"rest":3.37,"clocks":[66.1,68.9,71.3,71.8,65.9,45.6],"flag":null},{"id":42,"gsm":"GSM990009","age":63,"sex":"Female","pred":58.44,"top":[["cg14010720","PTK6",-0.23],["cg08322234","MSI2",-0.19],["cg13149736","LYPD6B",-0.19],["cg03619256","ATXN7L1",0.19],["cg16008966","",-0.18],["cg12983285","PTK6",-0.18],["cg06171420","",0.18],["cg17474524","PTK6",-0.17]],"rest":-4.76,"clocks":[58.8,61.5,66.4,59.9,57.7,39.9],"flag":null},{"id":43,"gsm":"GSM990012","age":67,"sex":"Female","pred":68.85,"top":[["cg10364115","LFNG",-0.18],["cg01253676","TAPBP",-0.16],["cg16455376","",0.15],["cg06211255","FRMD8",-0.14],["cg20810903","",-0.14],["cg04986675","PGCP",0.14],["cg04602755","SHC1",0.13],["cg05507654","",-0.13]],"rest":5.21,"clocks":[67.1,67.4,70.4,66.1,67.4,44.4],"flag":null},{"id":44,"gsm":"GSM990013","age":70,"sex":"Female","pred":69.13,"top":[["cg09879107","CNR1",0.31],["cg21989425","",-0.22],["cg27599792","PCDHGA4",-0.19],["cg07181952","ACAP3",0.18],["cg12402251","CALB1",0.16],["cg21968765","ABI3BP",-0.15],["cg03042477","ARMC5",0.15],["cg04158367","GFI1",0.15]],"rest":4.76,"clocks":[68.4,69.6,72.2,75.4,69.1,47.9],"flag":null},{"id":45,"gsm":"GSM990015","age":74,"sex":"Female","pred":73.95,"top":[["cg02719752","CADPS",0.51],["cg08322234","MSI2",-0.39],["cg01196788","",0.3],["cg02924487","TP73",0.29],["cg08540945","",0.28],["cg24130561","DICER1",-0.27],["cg09879107","CNR1",0.25],["cg02452500","",-0.25]],"rest":9.23,"clocks":[72.1,76.7,78.2,80.6,74.0,47.3],"flag":null},{"id":46,"gsm":"GSM990024","age":76,"sex":"Female","pred":73.79,"top":[["cg04158367","GFI1",0.23],["cg19711579","NEUROD1",0.2],["cg08097417","KLF14",0.19],["cg26027669","GFI1",0.18],["cg04383128","",0.15],["cg17243289","SMAD2",0.15],["cg14361627","KLF14",0.15],["cg14506657","",0.15]],"rest":8.4,"clocks":[69.6,68.0,74.0,77.5,69.6,46.4],"flag":null},{"id":47,"gsm":"GSM990026","age":82,"sex":"Female","pred":75.94,"top":[["cg03885664","BBS2",-0.23],["cg01606885","",0.22],["cg04400972","TRIM45",0.21],["cg10418289","MMP14",0.21],["cg12298697","",0.2],["cg06155229","PMPCB",-0.2],["cg21868031","CD46",0.19],["cg22637865","TTLL1",-0.18]],"rest":11.55,"clocks":[77.9,78.4,80.5,82.1,74.0,48.2],"flag":null},{"id":48,"gsm":"GSM990032","age":70,"sex":"Male","pred":70.78,"top":[["cg10640944","PAM",0.35],["cg03399905","ANKRD34C",0.28],["cg24531022","PAM",0.28],["cg02452500","",0.27],["cg10930901","",-0.21],["cg04986675","PGCP",0.21],["cg13026773","FAM108C1",-0.19],["cg10041232","CLIC1",-0.18]],"rest":5.98,"clocks":[68.8,73.2,76.9,71.6,68.0,43.9],"flag":null},{"id":49,"gsm":"GSM990036","age":80,"sex":"Female","pred":81.33,"top":[["cg27199827","DTD1",0.36],["cg15243034","USP35",0.31],["cg07217499","CACNA1C",-0.28],["cg07073120","DCXR",0.27],["cg26483332","COMTD1",0.27],["cg14058848","TTC16",0.27],["cg21874213","NRG2",0.25],["cg16008966","",0.25]],"rest":15.64,"clocks":[73.7,76.8,82.4,89.3,74.8,49.9],"flag":null},{"id":50,"gsm":"GSM990040","age":82,"sex":"Female","pred":76.65,"top":[["cg08097417","KLF14",0.26],["cg02204637","",0.25],["cg10640944","PAM",0.22],["cg07955995","KLF14",0.22],["cg01829241","GPR78",0.21],["cg17508941","",0.21],["cg01528542","",0.2],["cg22285878","KLF14",0.19]],"rest":10.91,"clocks":[68.8,70.4,82.8,85.4,72.5,49.3],"flag":null},{"id":51,"gsm":"GSM990042","age":73,"sex":"Female","pred":67.02,"top":[["cg06158227","TUBGCP4",0.3],["cg06211255","FRMD8",-0.24],["cg04383128","",-0.23],["cg25701100","",-0.22],["cg27599792","PCDHGA4",-0.21],["cg07816637","PCDHGA4",-0.21],["cg11067179","CD248",0.2],["cg14334441","",0.18]],"rest":3.47,"clocks":[72.9,67.0,78.9,71.7,69.6,46.3],"flag":null},{"id":52,"gsm":"GSM990049","age":81,"sex":"Male","pred":83.88,"top":[["cg01717649","",-0.3],["cg02204637","",0.26],["cg10418289","MMP14",0.24],["cg01528542","",0.24],["cg16008966","",0.24],["cg04521765","LOXL4",0.23],["cg02452500","",-0.22],["cg16181396","ZIC1",0.22]],"rest":19.0,"clocks":[74.1,70.6,88.6,87.7,77.3,50.4],"flag":null},{"id":53,"gsm":"GSM990051","age":71,"sex":"Female","pred":72.19,"top":[["cg19509330","TFAP2D",0.52],["cg25401628","SULF2",-0.32],["cg10804656","",-0.31],["cg00940560","MBOAT4",-0.28],["cg00748589","",-0.26],["cg22285878","KLF14",0.23],["cg13327545","",-0.22],["cg01844642","GPR62",-0.21]],"rest":9.06,"clocks":[70.0,69.7,74.1,77.4,70.1,46.8],"flag":null},{"id":54,"gsm":"GSM990053","age":60,"sex":"Female","pred":59.18,"top":[["cg24607642","SLC4A1",-0.25],["cg01528542","",-0.23],["cg11748880","COPS2",-0.23],["cg08097417","KLF14",-0.2],["cg11067179","CD248",0.18],["cg08993878","",-0.18],["cg13149736","LYPD6B",-0.18],["cg07073120","DCXR",0.18]],"rest":-3.88,"clocks":[56.6,56.7,65.2,57.5,59.2,40.8],"flag":null},{"id":55,"gsm":"GSM990062","age":73,"sex":"Male","pred":74.04,"top":[["cg09879107","CNR1",0.31],["cg07806886","STXBP5L",0.29],["cg22108374","CCDC33",0.26],["cg12349416","",0.25],["cg08540945","",0.22],["cg12402251","CALB1",0.22],["cg21632975","NOVA2",0.21],["cg01528542","",0.21]],"rest":8.11,"clocks":[70.2,67.3,77.8,73.1,67.7,43.1],"flag":null},{"id":56,"gsm":"GSM990064","age":83,"sex":"Male","pred":79.26,"top":[["cg13149736","LYPD6B",0.36],["cg16181396","ZIC1",0.27],["cg01910639","S100A6",0.25],["cg16867657","ELOVL2",0.25],["cg04158367","GFI1",0.24],["cg26027669","GFI1",0.23],["cg14187860","LOC284805",0.23],["cg21882300","",-0.23]],"rest":13.67,"clocks":[82.7,80.4,84.4,87.2,79.5,51.7],"flag":null},{"id":57,"gsm":"GSM990070","age":48,"sex":"Female","pred":52.73,"top":[["cg01404750","ATP11A",0.41],["cg15707833","",-0.25],["cg17216759","CD47",-0.23],["cg16181396","ZIC1",-0.23],["cg18633600","LRTM2",-0.21],["cg04158367","GFI1",-0.18],["cg03619256","ATXN7L1",-0.17],["cg10640944","PAM",-0.16]],"rest":-10.24,"clocks":[47.7,48.7,61.1,49.8,51.3,36.0],"flag":null},{"id":58,"gsm":"GSM990074","age":54,"sex":"Female","pred":54.27,"top":[["cg01561629","OSBPL9",0.38],["cg18473521","HOXC4",-0.24],["cg14361627","KLF14",-0.23],["cg03619256","ATXN7L1",-0.21],["cg07181952","ACAP3",0.2],["cg17243289","SMAD2",-0.18],["cg07044619","SPNS1",-0.17],["cg02452500","",-0.17]],"rest":-9.09,"clocks":[52.5,57.0,63.5,53.1,56.6,37.0],"flag":null},{"id":59,"gsm":"GSM990076","age":60,"sex":"Female","pred":56.66,"top":[["cg03619256","ATXN7L1",-0.3],["cg09879107","CNR1",0.24],["cg05412459","",-0.23],["cg17216759","CD47",-0.2],["cg16455376","",-0.19],["cg04468081","MCF2L2",0.19],["cg10364115","LFNG",-0.18],["cg27322371","SELT",0.18]],"rest":-6.82,"clocks":[59.3,57.5,63.3,60.7,59.2,40.7],"flag":null},{"id":60,"gsm":"GSM990089","age":64,"sex":"Male","pred":65.22,"top":[["cg06158227","TUBGCP4",0.31],["cg04383128","",-0.28],["cg03619256","ATXN7L1",-0.25],["cg16668394","MEN1",-0.21],["cg09879107","CNR1",0.2],["cg20025238","SMO",0.18],["cg10726725","TRAPPC9",-0.18],["cg01844642","GPR62",-0.17]],"rest":1.64,"clocks":[61.6,65.0,71.7,67.4,64.6,44.1],"flag":null},{"id":61,"gsm":"GSM990093","age":53,"sex":"Male","pred":52.01,"top":[["cg08097417","KLF14",0.38],["cg02328239","GDNF",0.31],["cg24516367","KLRAQ1",-0.28],["cg21868031","CD46",-0.25],["cg02452500","",0.25],["cg14361627","KLF14",0.25],["cg25701100","",-0.24],["cg04383128","",-0.24]],"rest":-12.14,"clocks":[53.4,57.3,66.2,49.8,56.7,39.1],"flag":null},{"id":62,"gsm":"GSM990099","age":64,"sex":"Male","pred":64.96,"top":[["cg08097417","KLF14",0.27],["cg21868031","CD46",-0.25],["cg14361627","KLF14",0.2],["cg04158367","GFI1",-0.2],["cg23328622","SNAP25",0.17],["cg13149736","LYPD6B",0.16],["cg00058879","CACNA1I",-0.15],["cg09681043","MYO7B",-0.15]],"rest":0.93,"clocks":[63.8,67.1,76.6,68.3,67.0,44.0],"flag":null},{"id":63,"gsm":"GSM990102","age":38,"sex":"Female","pred":40.65,"top":[["cg15707833","",-0.28],["cg16867657","ELOVL2",-0.23],["cg06158227","TUBGCP4",-0.22],["cg04158367","GFI1",-0.21],["cg10804656","",-0.21],["cg27199827","DTD1",-0.2],["cg27459121","MAPK8IP3",-0.19],["cg03399905","ANKRD34C",-0.19]],"rest":-21.61,"clocks":[42.2,41.6,50.0,33.7,42.9,30.5],"flag":null},{"id":64,"gsm":"GSM990104","age":70,"sex":"Male","pred":66.55,"top":[["cg06158227","TUBGCP4",0.23],["cg08097417","KLF14",-0.21],["cg14361627","KLF14",-0.19],["cg07073120","DCXR",-0.17],["cg07181952","ACAP3",0.17],["cg04383128","",0.16],["cg11830800","CNTN1",0.16],["cg00924017","",0.15]],"rest":2.27,"clocks":[63.8,61.9,72.8,67.1,68.2,42.9],"flag":null},{"id":65,"gsm":"GSM990108","age":41,"sex":"Male","pred":39.95,"top":[["cg16867657","ELOVL2",-0.25],["cg06171420","",0.25],["cg16181396","ZIC1",-0.2],["cg14361627","KLF14",-0.19],["cg03399905","ANKRD34C",-0.19],["cg25701100","",-0.17],["cg01528542","",-0.17],["cg08993878","",-0.17]],"rest":-22.94,"clocks":[43.3,42.5,48.3,37.4,45.8,30.9],"flag":null},{"id":66,"gsm":"GSM990110","age":65,"sex":"Male","pred":64.54,"top":[["cg07181952","ACAP3",-0.4],["cg03619256","ATXN7L1",-0.34],["cg23651585","AUTS2",-0.33],["cg05061107","SF1",-0.29],["cg07073120","DCXR",0.25],["cg22517995","ZNF382",0.24],["cg13026773","FAM108C1",0.24],["cg17508941","",0.23]],"rest":0.96,"clocks":[63.8,67.7,76.0,67.8,68.5,41.4],"flag":null},{"id":67,"gsm":"GSM990111","age":50,"sex":"Male","pred":54.5,"top":[["cg11813073","DENND1C",0.37],["cg23655486","",0.24],["cg21476940","ITLN1",-0.23],["cg12349416","",0.22],["cg08097417","KLF14",-0.22],["cg01253676","TAPBP",-0.21],["cg10959651","RSAD2",-0.2],["cg16181396","ZIC1",-0.18]],"rest":-9.27,"clocks":[58.2,57.8,61.2,50.3,54.1,36.7],"flag":null},{"id":68,"gsm":"GSM990113","age":62,"sex":"Female","pred":61.27,"top":[["cg04383128","",0.47],["cg06100854","",0.27],["cg16101346","PTGS2",-0.26],["cg03225003","NPHP4",-0.25],["cg13193239","PITX2",0.22],["cg13149736","LYPD6B",0.22],["cg10804656","",0.2],["cg06158227","TUBGCP4",-0.19]],"rest":-3.4,"clocks":[60.3,60.4,69.1,65.2,66.8,41.8],"flag":null},{"id":69,"gsm":"GSM990118","age":57,"sex":"Female","pred":52.99,"top":[["cg19776793","SLC38A10",-0.25],["cg17216759","CD47",-0.24],["cg02447229","TMEM181",-0.22],["cg04158367","GFI1",-0.18],["cg22032366","HMGN3",0.17],["cg22637865","TTLL1",0.17],["cg17654335","",-0.17],["cg02867102","",-0.17]],"rest":-10.09,"clocks":[54.2,50.0,57.4,55.0,56.6,39.5],"flag":null},{"id":70,"gsm":"GSM990279","age":46,"sex":"Male","pred":50.15,"top":[["cg03619256","ATXN7L1",-0.26],["cg05020510","NOV",0.21],["cg02452500","",-0.19],["cg16867657","ELOVL2",-0.19],["cg08097417","KLF14",-0.18],["cg10804656","",-0.18],["cg04383128","",-0.17],["cg00748589","",-0.17]],"rest":-12.7,"clocks":[48.3,50.8,58.5,44.0,48.8,35.5],"flag":null},{"id":71,"gsm":"GSM990287","age":61,"sex":"Male","pred":58.47,"top":[["cg18633600","LRTM2",0.65],["cg27459121","MAPK8IP3",-0.23],["cg04158367","GFI1",0.21],["cg17216759","CD47",-0.2],["cg04383128","",0.19],["cg21989425","",-0.19],["cg06158227","TUBGCP4",-0.19],["cg02447229","TMEM181",0.18]],"rest":-5.93,"clocks":[57.8,52.8,64.2,58.7,60.3,40.6],"flag":null},{"id":72,"gsm":"GSM990289","age":45,"sex":"Female","pred":51.15,"top":[["cg20367218","CD248",-0.26],["cg02452500","",-0.24],["cg14361627","KLF14",-0.19],["cg09278098","",-0.19],["cg06158227","TUBGCP4",-0.18],["cg04158367","GFI1",-0.17],["cg10640944","PAM",0.17],["cg04595479","LOC100188947",-0.17]],"rest":-11.6,"clocks":[48.4,43.0,58.4,42.0,47.7,32.7],"flag":null},{"id":73,"gsm":"GSM990291","age":50,"sex":"Male","pred":54.89,"top":[["cg04383128","",-0.27],["cg00058879","CACNA1I",-0.23],["cg02970836","",-0.22],["cg25908434","SLC26A11",0.22],["cg10640944","PAM",-0.2],["cg01528542","",-0.2],["cg15707833","",-0.2],["cg01844642","GPR62",-0.19]],"rest":-7.8,"clocks":[52.7,50.9,62.2,51.8,52.9,37.6],"flag":null},{"id":74,"gsm":"GSM990293","age":64,"sex":"Male","pred":63.71,"top":[["cg01404750","ATP11A",0.41],["cg01253676","TAPBP",-0.28],["cg10959651","RSAD2",0.19],["cg02970836","",-0.18],["cg13697378","DIRAS3",0.17],["cg01606885","",0.16],["cg10842229","LOC400794",-0.16],["cg00058879","CACNA1I",-0.16]],"rest":-0.42,"clocks":[62.6,57.9,69.6,66.3,65.8,43.7],"flag":null},{"id":75,"gsm":"GSM990302","age":59,"sex":"Female","pred":59.83,"top":[["cg03619256","ATXN7L1",-0.31],["cg04383128","",0.21],["cg07181952","ACAP3",-0.2],["cg16668394","MEN1",-0.18],["cg00685614","",0.18],["cg03032497","",0.17],["cg07656922","SLC38A10",-0.17],["cg17465920","SERINC3",-0.16]],"rest":-3.69,"clocks":[59.0,59.9,72.3,59.5,60.8,40.3],"flag":null},{"id":76,"gsm":"GSM990305","age":51,"sex":"Female","pred":50.91,"top":[["cg01829241","GPR78",0.24],["cg03885664","BBS2",-0.22],["cg11067179","CD248",-0.21],["cg20367218","CD248",-0.2],["cg16867657","ELOVL2",-0.19],["cg07044619","SPNS1",-0.19],["cg02452500","",-0.19],["cg06639320","FHL2",-0.17]],"rest":-11.95,"clocks":[53.1,55.8,56.7,47.5,51.9,36.3],"flag":null},{"id":77,"gsm":"GSM990306","age":63,"sex":"Female","pred":62.38,"top":[["cg01852007","FAM195A",0.36],["cg22032366","HMGN3",-0.25],["cg00058879","CACNA1I",0.25],["cg04383128","",-0.23],["cg03619256","ATXN7L1",-0.21],["cg10640944","PAM",0.18],["cg03168008","RALY",-0.18],["cg02481950","METTL9",-0.16]],"rest":-1.36,"clocks":[62.1,60.1,65.5,62.9,63.2,41.4],"flag":null},{"id":78,"gsm":"GSM990312","age":51,"sex":"Female","pred":54.04,"top":[["cg01852007","FAM195A",0.24],["cg16455376","",-0.22],["cg04383128","",0.2],["cg22032366","HMGN3",-0.19],["cg14524553","FASN",-0.17],["cg06437747","",-0.17],["cg17320698","MPPED2",-0.17],["cg17757602","",-0.16]],"rest":-9.3,"clocks":[54.3,55.6,61.8,52.6,54.7,38.7],"flag":null},{"id":79,"gsm":"GSM990313","age":61,"sex":"Female","pred":56.43,"top":[["cg04986675","PGCP",-0.37],["cg00047050","CUL5",-0.27],["cg01428437","TMEM52",0.24],["cg00940560","MBOAT4",0.24],["cg06034548","C5orf27",0.24],["cg10453071","DOK4",-0.23],["cg01852007","FAM195A",0.22],["cg05923226","CCDC105",0.21]],"rest":-7.83,"clocks":[57.8,50.4,62.3,60.7,58.7,37.6],"flag":null},{"id":80,"gsm":"GSM990314","age":52,"sex":"Male","pred":49.08,"top":[["cg00599273","CDK4",-0.34],["cg06196801","ACADS",-0.3],["cg25178749","C21orf70",-0.28],["cg21868031","CD46",0.22],["cg08097417","KLF14",-0.21],["cg07217499","CACNA1C",-0.19],["cg05599106","ZNF20",-0.19],["cg14120215","SDS",-0.17]],"rest":-13.44,"clocks":[53.2,53.6,56.6,44.3,51.8,36.1],"flag":null},{"id":81,"gsm":"GSM990316","age":59,"sex":"Male","pred":60.1,"top":[["cg10640944","PAM",0.29],["cg07217499","CACNA1C",0.24],["cg24531022","PAM",0.23],["cg18779283","LIMD1",0.2],["cg23344321","CPD",0.17],["cg20367218","CD248",-0.17],["cg14950576","PSMA1",-0.17],["cg19776793","SLC38A10",-0.16]],"rest":-4.52,"clocks":[62.6,60.9,64.7,56.3,57.5,40.0],"flag":"sex"},{"id":82,"gsm":"GSM990333","age":59,"sex":"Female","pred":54.97,"top":[["cg11624524","NEURL1B",-0.24],["cg18779283","LIMD1",-0.22],["cg21868031","CD46",-0.17],["cg24436715","",0.17],["cg04749646","MARCH4",0.17],["cg27322371","SELT",0.16],["cg06171420","",-0.16],["cg20367218","CD248",-0.16]],"rest":-8.55,"clocks":[57.8,52.8,64.6,57.4,55.6,38.5],"flag":null},{"id":83,"gsm":"GSM990341","age":57,"sex":"Female","pred":52.3,"top":[["cg19776793","SLC38A10",-0.26],["cg16295725","ZNF518B",0.23],["cg23939642","SLC38A10",-0.2],["cg16101346","PTGS2",-0.19],["cg10726725","TRAPPC9",-0.18],["cg09809672","EDARADD",-0.17],["cg24436715","",-0.17],["cg03885664","BBS2",0.16]],"rest":-10.9,"clocks":[53.3,47.0,57.6,51.7,50.6,38.8],"flag":null},{"id":84,"gsm":"GSM990342","age":60,"sex":"Female","pred":58.14,"top":[["cg09879107","CNR1",-0.41],["cg04383128","",-0.3],["cg01407332","GPR133",0.28],["cg07073120","DCXR",-0.21],["cg08719712","KLF14",-0.21],["cg05203217","KCNS1",-0.2],["cg13149736","LYPD6B",-0.2],["cg06723492","PPOX",-0.2]],"rest":-4.4,"clocks":[55.1,52.7,58.6,56.7,55.1,38.8],"flag":null},{"id":85,"gsm":"GSM990346","age":44,"sex":"Female","pred":46.89,"top":[["cg03619256","ATXN7L1",-0.45],["cg12122464","COL5A3",0.44],["cg04986675","PGCP",-0.25],["cg01253676","TAPBP",-0.23],["cg27182047","GSTM4",-0.21],["cg16867657","ELOVL2",-0.21],["cg02893799","MS4A4A",0.18],["cg09651654","",-0.18]],"rest":-16.19,"clocks":[46.7,42.5,51.7,38.9,44.9,32.3],"flag":null},{"id":86,"gsm":"GSM990348","age":76,"sex":"Male","pred":68.72,"top":[["cg27322371","SELT",0.55],["cg20367218","CD248",-0.39],["cg09143195","CNTN1",-0.3],["cg06419846","CD248",-0.3],["cg13149736","LYPD6B",0.28],["cg03619256","ATXN7L1",-0.26],["cg22162281","ZDBF2",0.24],["cg03225003","NPHP4",-0.24]],"rest":5.17,"clocks":[69.4,72.9,66.7,78.1,72.4,44.4],"flag":null},{"id":87,"gsm":"GSM990355","age":45,"sex":"Male","pred":41.98,"top":[["cg23344321","CPD",0.32],["cg09879107","CNR1",-0.3],["cg06158227","TUBGCP4",-0.28],["cg25908434","SLC26A11",-0.27],["cg25401628","SULF2",0.26],["cg10501210","",-0.26],["cg12079303","NFIA",-0.25],["cg10930901","",-0.25]],"rest":-20.98,"clocks":[48.8,39.6,49.0,37.7,40.0,32.9],"flag":null},{"id":88,"gsm":"GSM990371","age":59,"sex":"Female","pred":57.4,"top":[["cg15853350","",-0.23],["cg16668394","MEN1",-0.22],["cg05020510","NOV",0.21],["cg06171420","",0.2],["cg09651136","PKM2",-0.2],["cg19776793","SLC38A10",-0.19],["cg04595479","LOC100188947",-0.19],["cg11201177","",-0.17]],"rest":-5.79,"clocks":[57.0,54.0,59.6,58.0,59.8,40.6],"flag":null},{"id":89,"gsm":"GSM990372","age":58,"sex":"Female","pred":58.0,"top":[["cg21296230","GREM1",0.4],["cg02452500","",-0.31],["cg16455376","",-0.28],["cg23950233","B3GALT4",-0.26],["cg14361627","KLF14",-0.24],["cg09879107","CNR1",-0.24],["cg15718581","ZFP42",0.23],["cg04986675","PGCP",-0.23]],"rest":-5.07,"clocks":[60.6,57.2,67.5,59.8,61.3,39.2],"flag":null},{"id":90,"gsm":"GSM990378","age":66,"sex":"Female","pred":66.86,"top":[["cg17216759","CD47",0.34],["cg04158367","GFI1",0.28],["cg02452500","",-0.27],["cg06158227","TUBGCP4",-0.27],["cg25410668","RPA2",0.22],["cg01692968","",-0.22],["cg08097417","KLF14",0.22],["cg16455376","",-0.21]],"rest":2.78,"clocks":[61.6,63.8,69.2,67.2,65.1,44.8],"flag":null},{"id":91,"gsm":"GSM990395","age":46,"sex":"Female","pred":43.03,"top":[["cg02732067","SNHG3-RCC1",0.25],["cg16668394","MEN1",-0.23],["cg09748749","ASL",-0.21],["cg13221458","SOD2",-0.21],["cg07073120","DCXR",-0.19],["cg02970836","",-0.18],["cg17320698","MPPED2",0.18],["cg04986675","PGCP",-0.17]],"rest":-20.19,"clocks":[47.9,41.3,54.8,36.2,45.2,32.6],"flag":null},{"id":92,"gsm":"GSM990399","age":77,"sex":"Male","pred":76.6,"top":[["cg11136562","ARAP3",0.33],["cg22108374","CCDC33",0.24],["cg08719712","KLF14",0.22],["cg14361627","KLF14",0.22],["cg00940560","MBOAT4",-0.21],["cg10364115","LFNG",-0.2],["cg23510764","",-0.19],["cg10501210","",0.19]],"rest":12.04,"clocks":[75.6,77.6,83.0,79.4,73.8,48.0],"flag":null},{"id":93,"gsm":"GSM990407","age":66,"sex":"Male","pred":68.23,"top":[["cg21868031","CD46",-0.8],["cg10779981","CD46",-0.3],["cg10804656","",0.26],["cg07073120","DCXR",-0.25],["cg04383128","",0.25],["cg21296230","GREM1",0.22],["cg24611446","",0.21],["cg13193239","PITX2",0.2]],"rest":4.46,"clocks":[63.5,67.0,75.9,69.9,67.2,44.2],"flag":null},{"id":94,"gsm":"GSM990409","age":84,"sex":"Female","pred":74.88,"top":[["cg16181396","ZIC1",0.33],["cg27549720","HTR6",0.26],["cg00058879","CACNA1I",0.25],["cg10804656","",0.21],["cg06155229","PMPCB",-0.2],["cg09879107","CNR1",-0.2],["cg08097417","KLF14",0.2],["cg15707833","",0.18]],"rest":9.88,"clocks":[67.9,67.2,77.0,81.5,72.8,48.0],"flag":null},{"id":95,"gsm":"GSM990411","age":64,"sex":"Male","pred":60.9,"top":[["cg07073120","DCXR",-0.21],["cg17757602","",-0.2],["cg25002152","",-0.19],["cg07181952","ACAP3",0.17],["cg27459121","MAPK8IP3",-0.17],["cg01844642","GPR62",-0.17],["cg10418289","MMP14",-0.16],["cg10640944","PAM",-0.16]],"rest":-1.99,"clocks":[61.4,60.1,64.7,61.2,60.8,40.6],"flag":null},{"id":96,"gsm":"GSM990416","age":61,"sex":"Female","pred":65.05,"top":[["cg03225003","NPHP4",0.22],["cg13149736","LYPD6B",-0.22],["cg05203217","KCNS1",-0.21],["cg27184903","APBA2",0.2],["cg20485758","HFE",-0.19],["cg27199827","DTD1",0.19],["cg09879107","CNR1",0.18],["cg21599100","SLC22A18AS",0.18]],"rest":0.71,"clocks":[59.2,54.7,64.2,61.6,59.6,41.7],"flag":null},{"id":97,"gsm":"GSM990423","age":81,"sex":"Male","pred":85.19,"top":[["cg10804656","",0.96],["cg10640944","PAM",0.9],["cg01844642","GPR62",0.81],["cg00058879","CACNA1I",0.79],["cg13327545","",0.78],["cg06100854","",0.76],["cg16181396","ZIC1",0.73],["cg24531022","PAM",0.72]],"rest":14.77,"clocks":[86.8,72.1,88.7,83.6,83.1,51.3],"flag":null},{"id":98,"gsm":"GSM990435","age":66,"sex":"Male","pred":61.75,"top":[["cg03619256","ATXN7L1",-0.24],["cg04383128","",-0.21],["cg13221458","SOD2",-0.19],["cg10726725","TRAPPC9",0.19],["cg03225003","NPHP4",0.18],["cg13327545","",-0.17],["cg10804656","",-0.17],["cg16181396","ZIC1",-0.16]],"rest":-1.45,"clocks":[62.1,56.0,66.2,59.9,58.2,40.4],"flag":null},{"id":99,"gsm":"GSM990440","age":65,"sex":"Female","pred":63.98,"top":[["cg04033022","ACSF3",-0.31],["cg15936446","",0.29],["cg02867102","",-0.24],["cg22032366","HMGN3",-0.21],["cg21868031","CD46",-0.18],["cg00058879","CACNA1I",0.18],["cg09014329","FAM171A2",0.17],["cg21159778","DFNB31",0.16]],"rest":0.14,"clocks":[65.3,62.4,66.6,66.5,64.3,42.9],"flag":null},{"id":100,"gsm":"GSM990443","age":84,"sex":"Female","pred":81.64,"top":[["cg08097417","KLF14",0.41],["cg14361627","KLF14",0.36],["cg02328239","GDNF",0.25],["cg06639320","FHL2",0.23],["cg22454769","FHL2",0.23],["cg08719712","KLF14",0.22],["cg06215569","ALX3",0.22],["cg10804656","",0.21]],"rest":15.53,"clocks":[81.7,73.5,87.0,87.3,78.6,50.2],"flag":"sex"},{"id":101,"gsm":"GSM990445","age":78,"sex":"Female","pred":78.5,"top":[["cg17757602","",0.46],["cg15936446","",0.33],["cg13558371","CRB2",0.21],["cg02452500","",-0.21],["cg00058879","CACNA1I",0.2],["cg15853350","",0.17],["cg11136562","ARAP3",0.16],["cg01366595","",0.16]],"rest":13.03,"clocks":[76.9,73.9,79.7,84.9,76.4,47.1],"flag":null},{"id":102,"gsm":"GSM990452","age":61,"sex":"Male","pred":97.47,"top":[["cg16181396","ZIC1",0.99],["cg14575053","HMSD",0.98],["cg02970836","",0.97],["cg15802091","HSPA2",0.94],["cg26604895","",-0.78],["cg13327545","",0.73],["cg11667020","NKX2-4",0.73],["cg16435779","GRHL2",0.67]],"rest":28.26,"clocks":[61.5,92.9,73.9,81.4,89.0,58.3],"flag":"outlier:5.5"},{"id":103,"gsm":"GSM990456","age":79,"sex":"Female","pred":70.57,"top":[["cg06158227","TUBGCP4",0.24],["cg06215569","ALX3",0.23],["cg03619256","ATXN7L1",0.22],["cg03726236","RABEP2",0.21],["cg03168008","RALY",0.21],["cg11067179","CD248",0.2],["cg03655142","JTB",0.19],["cg11248254","ACCN4",-0.18]],"rest":5.26,"clocks":[69.4,62.1,71.7,71.9,67.7,41.8],"flag":null},{"id":104,"gsm":"GSM990457","age":82,"sex":"Male","pred":81.47,"top":[["cg25410668","RPA2",0.27],["cg21813747","NBL1",0.25],["cg08097417","KLF14",0.25],["cg09499629","KLF14",0.24],["cg06639320","FHL2",0.24],["cg00058879","CACNA1I",0.22],["cg16867657","ELOVL2",0.21],["cg14647944","",0.21]],"rest":15.6,"clocks":[77.1,75.9,87.7,85.1,75.8,49.3],"flag":null},{"id":105,"gsm":"GSM990474","age":52,"sex":"Male","pred":52.2,"top":[["cg23227285","RPA3",0.25],["cg15853350","",0.25],["cg05412459","",0.23],["cg06639320","FHL2",-0.19],["cg05020510","NOV",0.17],["cg19260430","",0.16],["cg04689379","GIPR",-0.15],["cg18779283","LIMD1",-0.15]],"rest":-12.34,"clocks":[52.8,46.6,57.3,48.7,52.9,37.4],"flag":null},{"id":106,"gsm":"GSM990475","age":69,"sex":"Male","pred":71.42,"top":[["cg04383128","",-0.23],["cg14361627","KLF14",0.2],["cg06392169","IRF4",0.2],["cg13149736","LYPD6B",-0.2],["cg05412459","",0.2],["cg13221458","SOD2",0.19],["cg08993878","",0.16],["cg06893273","",0.15]],"rest":6.78,"clocks":[66.5,71.0,76.7,74.3,66.6,45.5],"flag":null},{"id":107,"gsm":"GSM990482","age":76,"sex":"Male","pred":67.72,"top":[["cg06155229","PMPCB",-0.21],["cg03619256","ATXN7L1",-0.18],["cg09879107","CNR1",-0.17],["cg08097417","KLF14",0.17],["cg17216759","CD47",-0.17],["cg07955995","KLF14",0.17],["cg02452500","",-0.16],["cg01841839","",0.16]],"rest":4.13,"clocks":[72.5,67.3,73.2,74.7,69.3,48.0],"flag":null},{"id":108,"gsm":"GSM990483","age":45,"sex":"Female","pred":46.86,"top":[["cg04383128","",-0.39],["cg23201812","",-0.35],["cg02970836","",-0.25],["cg21968765","ABI3BP",0.2],["cg25002152","",-0.2],["cg04519462","HRNBP3",-0.19],["cg03225003","NPHP4",-0.18],["cg21632975","NOVA2",-0.18]],"rest":-15.57,"clocks":[47.5,47.6,49.4,39.5,46.8,34.3],"flag":null},{"id":109,"gsm":"GSM990507","age":34,"sex":"Male","pred":36.34,"top":[["cg16867657","ELOVL2",-0.33],["cg06171420","",0.31],["cg19270739","",-0.26],["cg08097417","KLF14",-0.25],["cg02867102","",-0.24],["cg22575379","NUDT16P",-0.22],["cg06639320","FHL2",-0.22],["cg22454769","FHL2",-0.21]],"rest":-26.21,"clocks":[35.7,38.9,40.1,24.8,30.8,27.0],"flag":null},{"id":110,"gsm":"GSM990510","age":47,"sex":"Male","pred":48.98,"top":[["cg17320698","MPPED2",0.34],["cg01348004","SYNM",0.34],["cg11067179","CD248",-0.33],["cg25401628","SULF2",0.33],["cg00940560","MBOAT4",0.3],["cg12298697","",-0.29],["cg13875008","",-0.28],["cg02867102","",0.27]],"rest":-15.67,"clocks":[56.2,49.4,53.9,42.7,48.2,36.0],"flag":null},{"id":111,"gsm":"GSM990514","age":60,"sex":"Male","pred":61.96,"top":[["cg15707833","",-0.27],["cg27343836","",0.25],["cg21868031","CD46",0.2],["cg03168008","RALY",-0.19],["cg02452500","",-0.19],["cg08097417","KLF14",-0.18],["cg27599792","PCDHGA4",0.18],["cg03193472","",-0.17]],"rest":-1.64,"clocks":[62.1,58.9,63.1,59.2,58.7,39.4],"flag":null},{"id":112,"gsm":"GSM990518","age":23,"sex":"Male","pred":22.88,"top":[["cg10804656","",-0.5],["cg16867657","ELOVL2",-0.49],["cg06639320","FHL2",-0.44],["cg14361627","KLF14",-0.38],["cg08097417","KLF14",-0.36],["cg22454769","FHL2",-0.35],["cg24079702","FHL2",-0.3],["cg21296230","GREM1",-0.28]],"rest":-37.99,"clocks":[23.6,18.8,26.8,8.9,19.4,20.7],"flag":null},{"id":113,"gsm":"GSM990522","age":37,"sex":"Female","pred":40.61,"top":[["cg14361627","KLF14",-0.34],["cg16455376","",-0.3],["cg27459121","MAPK8IP3",-0.26],["cg11067179","CD248",-0.25],["cg20367218","CD248",-0.25],["cg08097417","KLF14",-0.25],["cg23939642","SLC38A10",-0.22],["cg06419432","",-0.22]],"rest":-21.3,"clocks":[41.0,41.5,46.3,34.2,39.1,30.0],"flag":null},{"id":114,"gsm":"GSM990525","age":28,"sex":"Female","pred":29.41,"top":[["cg14361627","KLF14",-0.36],["cg16867657","ELOVL2",-0.33],["cg08097417","KLF14",-0.33],["cg17804342","RGS10",-0.29],["cg04383128","",-0.27],["cg07656922","SLC38A10",-0.27],["cg06639320","FHL2",-0.24],["cg18473521","HOXC4",-0.24]],"rest":-32.25,"clocks":[31.1,31.4,37.8,16.7,30.9,23.8],"flag":null},{"id":115,"gsm":"GSM990527","age":57,"sex":"Female","pred":58.79,"top":[["cg11830800","CNTN1",0.24],["cg22637865","TTLL1",0.21],["cg26483332","COMTD1",-0.2],["cg22575379","NUDT16P",-0.17],["cg16181396","ZIC1",-0.17],["cg06171420","",0.17],["cg25401628","SULF2",0.16],["cg00948664","SLC25A20",0.16]],"rest":-5.59,"clocks":[55.8,57.3,58.3,51.9,51.0,37.5],"flag":null},{"id":116,"gsm":"GSM990530","age":49,"sex":"Male","pred":47.26,"top":[["cg21874213","NRG2",-0.22],["cg05507654","",-0.19],["cg13875008","",-0.19],["cg13558371","CRB2",-0.19],["cg16181396","ZIC1",-0.19],["cg04383128","",-0.19],["cg10418289","MMP14",-0.18],["cg15853350","",-0.18]],"rest":-15.19,"clocks":[49.7,48.2,56.3,46.5,49.2,35.4],"flag":null},{"id":117,"gsm":"GSM990536","age":36,"sex":"Male","pred":39.32,"top":[["cg03619256","ATXN7L1",0.37],["cg06158227","TUBGCP4",-0.33],["cg04383128","",-0.32],["cg08097417","KLF14",-0.31],["cg19260430","",0.29],["cg14361627","KLF14",-0.26],["cg16181396","ZIC1",-0.24],["cg10804656","",-0.24]],"rest":-23.63,"clocks":[34.7,39.1,46.3,28.6,35.8,27.7],"flag":null},{"id":118,"gsm":"GSM990542","age":36,"sex":"Female","pred":39.08,"top":[["cg08097417","KLF14",-0.42],["cg14361627","KLF14",-0.36],["cg09879107","CNR1",-0.34],["cg02328239","GDNF",-0.25],["cg22637865","TTLL1",0.24],["cg10804656","",-0.23],["cg20367218","CD248",-0.22],["cg21296230","GREM1",-0.22]],"rest":-23.1,"clocks":[40.8,36.6,36.6,26.6,36.3,28.0],"flag":null},{"id":119,"gsm":"GSM990552","age":77,"sex":"Female","pred":79.05,"top":[["cg14361627","KLF14",0.74],["cg08097417","KLF14",0.56],["cg07955995","KLF14",0.47],["cg07584066","DHX40",0.26],["cg10842229","LOC400794",-0.26],["cg21476940","ITLN1",0.25],["cg03619256","ATXN7L1",0.25],["cg22285878","KLF14",0.25]],"rest":12.55,"clocks":[72.4,70.6,82.4,80.9,67.7,47.2],"flag":null},{"id":120,"gsm":"GSM990556","age":82,"sex":"Female","pred":75.86,"top":[["cg13612317","KIF5B",0.3],["cg16181396","ZIC1",0.28],["cg18064714","SP8",0.27],["cg07927379","C7orf13",0.26],["cg00940560","MBOAT4",-0.24],["cg06155229","PMPCB",-0.23],["cg03619256","ATXN7L1",0.22],["cg02452500","",0.22]],"rest":10.78,"clocks":[79.3,69.4,78.4,81.1,75.4,50.2],"flag":null},{"id":121,"gsm":"GSM990558","age":91,"sex":"Female","pred":89.12,"top":[["cg26005082","MIR7-3",0.45],["cg01606885","",0.43],["cg21632975","NOVA2",0.39],["cg25908434","SLC26A11",0.38],["cg13149736","LYPD6B",0.32],["cg04749646","MARCH4",0.29],["cg21813747","NBL1",0.27],["cg05020510","NOV",-0.27]],"rest":22.87,"clocks":[82.7,91.4,91.9,93.0,82.7,49.5],"flag":null},{"id":122,"gsm":"GSM990559","age":85,"sex":"Male","pred":84.44,"top":[["cg20426994","KLF14",0.48],["cg08097417","KLF14",0.43],["cg14361627","KLF14",0.39],["cg02970836","",0.38],["cg16181396","ZIC1",0.36],["cg07955995","KLF14",0.32],["cg07171111","",0.31],["cg01844642","GPR62",0.3]],"rest":17.49,"clocks":[79.2,78.6,87.6,90.8,77.5,52.2],"flag":null},{"id":123,"gsm":"GSM990566","age":59,"sex":"Male","pred":61.52,"top":[["cg11748880","COPS2",-0.24],["cg17216759","CD47",0.22],["cg02867102","",-0.21],["cg21868031","CD46",-0.21],["cg07073120","DCXR",-0.2],["cg00058879","CACNA1I",0.18],["cg05507654","",-0.17],["cg03168008","RALY",0.17]],"rest":-2.01,"clocks":[57.4,59.4,64.4,60.8,60.5,40.7],"flag":null},{"id":124,"gsm":"GSM990576","age":85,"sex":"Male","pred":78.99,"top":[["cg03032497","",0.35],["cg15707833","",0.33],["cg08097417","KLF14",0.27],["cg24436715","",0.25],["cg21632975","NOVA2",0.25],["cg09879107","CNR1",-0.23],["cg14361627","KLF14",0.23],["cg10640944","PAM",0.23]],"rest":13.35,"clocks":[80.8,75.4,84.9,89.1,75.9,51.3],"flag":null},{"id":125,"gsm":"GSM990577","age":76,"sex":"Male","pred":86.14,"top":[["cg05203217","KCNS1",0.39],["cg06639320","FHL2",0.3],["cg24690071","ZIC2",0.3],["cg25584930","AP3B2",0.28],["cg14506657","",0.27],["cg25401628","SULF2",-0.26],["cg01841839","",0.26],["cg17508941","",0.24]],"rest":20.38,"clocks":[73.6,78.4,84.1,86.4,74.5,50.8],"flag":"outlier:1.3"},{"id":126,"gsm":"GSM990578","age":87,"sex":"Male","pred":88.4,"top":[["cg10804656","",0.57],["cg01606885","",0.54],["cg22108374","CCDC33",0.54],["cg14506657","",0.53],["cg06392169","IRF4",0.47],["cg25584930","AP3B2",0.39],["cg17216759","CD47",0.36],["cg25742037","INS-IGF2",0.35]],"rest":20.66,"clocks":[87.1,84.2,93.3,97.8,88.0,53.3],"flag":null},{"id":127,"gsm":"GSM990593","age":66,"sex":"Female","pred":70.08,"top":[["cg06158227","TUBGCP4",0.35],["cg14361627","KLF14",0.2],["cg13149736","LYPD6B",-0.15],["cg03619256","ATXN7L1",-0.15],["cg08097417","KLF14",0.15],["cg02867102","",-0.14],["cg27459121","MAPK8IP3",0.14],["cg03225003","NPHP4",-0.14]],"rest":5.85,"clocks":[70.4,65.0,73.5,69.9,68.1,44.1],"flag":null},{"id":128,"gsm":"GSM990599","age":65,"sex":"Female","pred":68.18,"top":[["cg00058879","CACNA1I",0.24],["cg13149736","LYPD6B",0.22],["cg06493994","SCGN",0.22],["cg03225003","NPHP4",0.21],["cg15853350","",0.2],["cg19776793","SLC38A10",0.2],["cg24436715","",0.19],["cg07073120","DCXR",-0.19]],"rest":2.9,"clocks":[62.3,65.2,74.1,68.3,69.7,43.8],"flag":null},{"id":129,"gsm":"GSM990601","age":75,"sex":"Male","pred":73.8,"top":[["cg04084157","VGF",0.34],["cg16181396","ZIC1",0.32],["cg20426994","KLF14",0.28],["cg08097417","KLF14",0.27],["cg14120215","SDS",-0.25],["cg03726236","RABEP2",0.23],["cg24436715","",-0.23],["cg01253676","TAPBP",-0.2]],"rest":9.06,"clocks":[75.4,72.7,82.0,80.4,69.5,52.4],"flag":null},{"id":130,"gsm":"GSM990604","age":69,"sex":"Male","pred":72.0,"top":[["cg13149736","LYPD6B",0.52],["cg08097417","KLF14",0.37],["cg14361627","KLF14",0.3],["cg21476940","ITLN1",0.25],["cg06143901","TCF15",0.22],["cg02452500","",0.2],["cg06158227","TUBGCP4",0.2],["cg10501210","",0.2]],"rest":5.78,"clocks":[66.4,65.6,74.2,72.2,69.4,47.1],"flag":null},{"id":131,"gsm":"GSM990607","age":70,"sex":"Female","pred":75.78,"top":[["cg02452500","",0.43],["cg08097417","KLF14",0.36],["cg04383128","",0.36],["cg10640944","PAM",0.31],["cg09014329","FAM171A2",0.29],["cg02328239","GDNF",0.26],["cg17216759","CD47",0.26],["cg17757602","",0.26]],"rest":9.28,"clocks":[65.5,66.4,77.4,73.9,67.1,45.0],"flag":null},{"id":132,"gsm":"GSM990618","age":64,"sex":"Female","pred":65.37,"top":[["cg09542154","",-0.63],["cg15707833","",0.36],["cg08097417","KLF14",0.26],["cg27544190","C21orf63",-0.22],["cg06171420","",0.22],["cg00924017","",-0.21],["cg13149736","LYPD6B",-0.21],["cg00599273","CDK4",-0.21]],"rest":2.04,"clocks":[60.3,63.7,70.2,66.6,63.8,42.1],"flag":null}],"baseline":63.98,"otherClocks":["AltumAge","Horvath2013","Hannum","ZhangEN","SkinAndBlood","ABEC"],"elovl2":{"age":[67,89,66,64,62,87,73,75,73,83,82,48,77,54,63,71,68,80,92,60,79,68,93,84,74,74,76,56,72,75,79,73,82,74,79,54,101,79,84,85,87,74,77,73,87,85,88,66,78,53,76,67,73,54,73,96,57,76,47,54,73,84,62,89,68,62,79,72,69,55,73,79,72,89,79,85,68,89,73,63,78,65,65,89,85,66,76,74,84,71,49,69,63,66,85,76,84,59,70,65,68,84,75,51,63,69,78,78,52,49,53,59,62,46,68,74,59,76,54,59,48,45,62,63,80,60,71,67,50,86,70,54,69,76,58,58,64,73,49,56,75,48,81,72,61,50,69,65,47,43,55,54,58,34,65,52,32,47,54,63,28,54,59,56,50,30,50,47,47,33,38,35,47,80,86,71,77,67,84,80,70,67,63,70,56,67,70,70,74,73,77,80,66,85,76,78,82,76,71,82,83,79,75,68,64,70,92,74,69,80,63,77,81,82,69,73,66,87,68,69,76,69,81,71,71,75,60,77,85,70,62,69,73,73,74,73,86,83,76,75,64,67,88,48,44,48,62,54,46,60,40,43,41,53,48,71,52,64,48,55,68,46,64,57,45,51,53,60,51,73,38,42,64,58,43,38,54,70,44,62,51,41,53,65,50,55,62,61,38,59,64,57,57,49,64,66,52,43,49,51,58,63,55,50,57,33,46,46,66,55,64,46,66,47,58,61,48,45,62,50,34,64,55,48,60,64,58,37,60,63,59,54,60,51,63,64,64,44,65,66,51,61,52,61,59,57,52,55,59,59,61,46,31,55,53,42,59,50,52,45,65,59,58,64,61,67,59,58,54,57,60,50,57,66,44,62,76,48,46,41,59,52,50,45,52,54,62,62,63,55,60,65,64,57,63,40,57,38,64,59,58,41,58,26,61,56,66,62,56,55,61,58,53,63,59,61,66,65,58,43,55,47,50,46,54,80,83,77,76,64,70,82,58,66,85,66,69,84,79,64,78,53,59,65,61,58,69,60,65,89,74,81,68,68,65,90,66,79,57,76,79,49,92,66,59,76,56,52,65,73,65,84,51,78,53,68,52,72,48,60,61,69,81,56,79,82,58,75,78,57,70,77,56,67,76,89,69,79,80,76,48,61,52,69,41,69,65,45,66,76,76,45,71,52,84,57,68,74,33,68,73,79,72,78,68,52,64,27,29,44,41,45,27,48,56,34,69,56,47,56,60,75,60,47,55,32,23,43,47,44,37,27,69,28,51,57,19,44,49,34,44,62,30,49,36,25,36,21,40,22,36,58,83,69,89,89,66,55,82,73,77,80,79,73,82,85,91,85,86,74,90,87,76,81,59,73,76,85,69,85,85,84,83,67,85,76,87,84,82,93,71,80,88,72,77,56,92,78,71,89,54,66,75,90,66,77,82,65,58,75,88,74,69,83,83,70,64,50,74,69,86,66,70,89,78,69,64,79,92,70,77,78,71,68,61,73],"beta":[0.6512,0.7511,0.6721,0.6845,0.6646,0.8285,0.7151,0.732,0.7315,0.7523,0.797,0.6105,0.7206,0.6278,0.6554,0.6732,0.6887,0.7444,0.7837,0.6494,0.7414,0.6658,0.8473,0.7765,0.7131,0.7337,0.6893,0.7548,0.7295,0.747,0.7555,0.9452,0.7485,0.7449,0.784,0.6686,0.8277,0.7565,0.7723,0.7431,0.7576,0.7417,0.7753,0.7202,0.76,0.7391,0.7618,0.7391,0.7721,0.6614,0.7431,0.7564,0.8002,0.6738,0.7555,0.9206,0.7213,0.7298,0.576,0.6147,0.6951,0.7517,0.8387,0.8508,0.7115,0.7052,0.7339,0.7101,0.7466,0.7567,0.6746,0.7413,0.7334,0.6754,0.7482,0.7651,0.7755,0.7668,0.7621,0.6528,0.6967,0.6804,0.7115,0.788,0.7941,0.725,0.7142,0.7587,0.7799,0.7727,0.623,0.7308,0.6668,0.7224,0.7604,0.7054,0.7724,0.6578,0.6941,0.7038,0.7621,0.7487,0.7634,0.6182,0.6879,0.6613,0.737,0.776,0.6399,0.661,0.6368,0.6498,0.6588,0.6793,0.7081,0.75,0.6945,0.6771,0.6737,0.6838,0.6377,0.5948,0.6612,0.7082,0.7169,0.6518,0.7795,0.7307,0.6133,0.7758,0.7861,0.6126,0.7291,0.7724,0.5948,0.6729,0.7014,0.693,0.6135,0.6038,0.7269,0.6462,0.7225,0.7172,0.7315,0.6573,0.6592,0.6924,0.6118,0.633,0.681,0.6301,0.6377,0.5694,0.6317,0.6361,0.585,0.6373,0.6877,0.6781,0.482,0.7451,0.6427,0.6435,0.6583,0.5416,0.5814,0.6372,0.5851,0.5221,0.5657,0.5611,0.5608,0.7439,0.7693,0.6951,0.6499,0.6814,0.7574,0.7152,0.6834,0.697,0.6524,0.7251,0.6689,0.709,0.7001,0.6972,0.7986,0.7129,0.7652,0.7869,0.7031,0.8067,0.7264,0.7107,0.7558,0.704,0.755,0.7143,0.7641,0.757,0.6641,0.6743,0.6537,0.7039,0.8621,0.7161,0.7457,0.7919,0.6548,0.7602,0.7495,0.7376,0.6757,0.7011,0.7209,0.6972,0.6577,0.6872,0.693,0.6805,0.7488,0.6933,0.6721,0.6999,0.6366,0.7706,0.7911,0.692,0.6177,0.6954,0.6839,0.7382,0.743,0.6705,0.8121,0.8044,0.783,0.7398,0.7491,0.6614,0.767,0.5819,0.5789,0.5436,0.6279,0.6388,0.5517,0.6456,0.5272,0.5712,0.5391,0.616,0.5977,0.7293,0.5923,0.6719,0.5374,0.5921,0.6767,0.5743,0.6491,0.6406,0.5746,0.594,0.6228,0.5951,0.5649,0.6281,0.5423,0.6601,0.7021,0.6301,0.5564,0.5431,0.5661,0.6673,0.5086,0.6693,0.6042,0.5321,0.6289,0.6475,0.5762,0.6319,0.6718,0.6537,0.5223,0.6532,0.7209,0.6444,0.6518,0.5975,0.5837,0.5987,0.5806,0.6014,0.5891,0.6479,0.6275,0.6264,0.6109,0.575,0.6532,0.5449,0.5554,0.5645,0.6071,0.5914,0.633,0.478,0.6822,0.5728,0.5893,0.6399,0.5164,0.5786,0.6242,0.6026,0.5725,0.6986,0.6049,0.5563,0.5711,0.7057,0.6194,0.4875,0.6673,0.6732,0.6692,0.6165,0.6585,0.5659,0.6628,0.6583,0.6579,0.5717,0.6293,0.6537,0.6455,0.644,0.6018,0.6506,0.6558,0.5658,0.595,0.6264,0.6381,0.6125,0.6187,0.5425,0.5154,0.6036,0.5528,0.5252,0.6699,0.5918,0.5933,0.544,0.6086,0.6226,0.5987,0.674,0.6366,0.6014,0.6353,0.6269,0.5482,0.6166,0.6484,0.5989,0.5969,0.6245,0.5538,0.6042,0.6423,0.5645,0.5876,0.5927,0.6356,0.6125,0.5996,0.5786,0.6298,0.6585,0.7226,0.6083,0.6633,0.6447,0.6638,0.5797,0.6561,0.6553,0.6588,0.5574,0.6773,0.5688,0.6676,0.6585,0.643,0.5698,0.6548,0.5257,0.6224,0.6518,0.679,0.6746,0.5534,0.6401,0.6136,0.6544,0.6583,0.6826,0.6018,0.5891,0.6716,0.6426,0.6719,0.5463,0.6243,0.5792,0.6633,0.6038,0.5771,0.7228,0.76,0.7024,0.6819,0.6569,0.6929,0.7833,0.711,0.6895,0.6393,0.7103,0.732,0.7307,0.6354,0.6742,0.7294,0.6021,0.6361,0.6575,0.6502,0.6117,0.6896,0.6176,0.6581,0.8175,0.8287,0.903,0.6698,0.6708,0.6994,0.7974,0.7358,0.6698,0.6222,0.7064,0.741,0.5731,0.7834,0.6475,0.6222,0.6498,0.619,0.6235,0.6785,0.6715,0.6873,0.7358,0.5462,0.6809,0.6361,0.7326,0.6145,0.6868,0.5849,0.6196,0.8279,0.6758,0.7676,0.6155,0.6577,0.7831,0.6013,0.7029,0.7265,0.6048,0.8047,0.7642,0.6259,0.7038,0.6622,0.8148,0.7256,0.7163,0.746,0.7066,0.5925,0.6752,0.6359,0.7042,0.5876,0.6772,0.6269,0.5783,0.5288,0.6995,0.7296,0.5709,0.6835,0.5946,0.7866,0.6465,0.6546,0.6892,0.4811,0.7287,0.7827,0.6936,0.7428,0.7047,0.6947,0.5848,0.6769,0.4923,0.4817,0.6271,0.5946,0.5863,0.5169,0.6355,0.6297,0.4868,0.6126,0.6065,0.5734,0.6365,0.6578,0.6925,0.5894,0.581,0.6311,0.5056,0.4009,0.5162,0.5474,0.616,0.5718,0.489,0.6856,0.4898,0.6115,0.632,0.4451,0.5834,0.5859,0.4929,0.5716,0.665,0.5261,0.6006,0.5499,0.4614,0.546,0.463,0.5761,0.4708,0.5702,0.6283,0.7148,0.7152,0.6975,0.7368,0.6694,0.6466,0.7002,0.6774,0.7385,0.7006,0.672,0.7198,0.7758,0.7834,0.6954,0.7064,0.7887,0.7535,0.7762,0.6933,0.7281,0.7463,0.6308,0.693,0.7107,0.8825,0.6437,0.7569,0.7785,0.6942,0.6998,0.6538,0.7823,0.7494,0.7794,0.8212,0.7428,0.7963,0.7155,0.7381,0.7502,0.7407,0.6836,0.6119,0.7813,0.7813,0.6851,0.6991,0.6403,0.7086,0.7587,0.9066,0.6368,0.7321,0.7104,0.7135,0.6382,0.6906,0.7944,0.687,0.6619,0.7753,0.8005,0.6593,0.6354,0.6682,0.7409,0.6998,0.7874,0.7501,0.6833,0.7753,0.7413,0.7194,0.6853,0.7429,0.7179,0.7355,0.8486,0.6864,0.6894,0.6801,0.6977,0.7854],"slope":162.548,"intercept":-44.585,"r":0.859,"testMAE":5.93,"min":0.401,"max":0.945},"bench":[{"clock":"ZhangBLUP","ours":false,"overlap":"suspected","cov":0.9994,"test":{"MAE":0.65,"r":1.0,"bias":-0.65,"lo":0.63,"hi":0.68,"p":4.669409736950886e-14},"all":{"MAE":0.65,"r":1.0,"bias":-0.65}},{"clock":"AltumAge","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":3.22,"r":0.9649,"bias":-1.6,"lo":2.73,"hi":3.73,"p":1.0},"all":{"MAE":3.47,"r":0.9601,"bias":-1.44}},{"clock":"Our ElasticNet clock","ours":true,"overlap":null,"cov":1.0,"test":{"MAE":3.26,"r":0.9386,"bias":0.16,"lo":2.71,"hi":4.02,"p":null},"all":{"MAE":3.2,"r":0.9512,"bias":0.1}},{"clock":"IntrinClock","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":3.32,"r":0.9522,"bias":-0.1,"lo":2.84,"hi":3.85,"p":1.0},"all":{"MAE":3.69,"r":0.9443,"bias":-0.56}},{"clock":"ZhangEN","ours":false,"overlap":null,"cov":0.9981,"test":{"MAE":3.83,"r":0.9706,"bias":0.56,"lo":3.26,"hi":4.44,"p":0.2977694848078702},"all":{"MAE":4.0,"r":0.9642,"bias":-0.04}},{"clock":"SkinAndBlood","ours":false,"overlap":null,"cov":0.9974,"test":{"MAE":3.99,"r":0.9349,"bias":-1.8,"lo":3.36,"hi":4.66,"p":0.0233021722530073},"all":{"MAE":4.36,"r":0.9402,"bias":-2.45}},{"clock":"cABEC","ours":false,"overlap":null,"cov":0.9989,"test":{"MAE":4.03,"r":0.9413,"bias":0.83,"lo":3.47,"hi":4.66,"p":0.0058372823566587},"all":{"MAE":4.06,"r":0.9508,"bias":0.2}},{"clock":"Lin","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":4.21,"r":0.9321,"bias":0.4,"lo":3.69,"hi":4.77,"p":0.0233021722530073},"all":{"MAE":4.12,"r":0.9318,"bias":-0.0}},{"clock":"Han","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":4.29,"r":0.9239,"bias":0.22,"lo":3.71,"hi":4.92,"p":0.0072810780710215},"all":{"MAE":4.04,"r":0.9342,"bias":-0.19}},{"clock":"PipekElasticNet","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":4.62,"r":0.9061,"bias":-0.14,"lo":3.96,"hi":5.38,"p":1.5761018057404012e-05},"all":{"MAE":4.81,"r":0.9103,"bias":-0.55}},{"clock":"Horvath2013","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":4.66,"r":0.9085,"bias":-2.17,"lo":3.93,"hi":5.43,"p":1.5761018057404012e-05},"all":{"MAE":4.77,"r":0.9183,"bias":-2.34}},{"clock":"ENCen40","ours":false,"overlap":null,"cov":0.9606,"test":{"MAE":5.17,"r":0.9499,"bias":4.49,"lo":4.6,"hi":5.84,"p":1.2780647120802021e-08},"all":{"MAE":4.91,"r":0.9534,"bias":4.03}},{"clock":"eABEC","ours":false,"overlap":null,"cov":0.6041,"test":{"MAE":5.6,"r":0.9303,"bias":-1.5,"lo":4.84,"hi":6.37,"p":1.5043712010896337e-08},"all":{"MAE":5.89,"r":0.9437,"bias":-1.92}},{"clock":"PCHannum","ours":false,"overlap":"known","cov":1.0,"test":{"MAE":5.83,"r":0.9486,"bias":4.94,"lo":5.23,"hi":6.48,"p":3.7021399840001918e-09},"all":{"MAE":5.6,"r":0.9448,"bias":4.75}},{"clock":"Hannum","ours":false,"overlap":"known","cov":1.0,"test":{"MAE":5.84,"r":0.9484,"bias":5.1,"lo":5.21,"hi":6.53,"p":1.1470414285181646e-08},"all":{"MAE":5.51,"r":0.9461,"bias":4.75}},{"clock":"YingCausAge","ours":false,"overlap":null,"cov":0.9983,"test":{"MAE":5.89,"r":0.8723,"bias":-3.98,"lo":5.0,"hi":6.91,"p":1.5427492164724532e-10},"all":{"MAE":5.93,"r":0.901,"bias":-4.15}},{"clock":"PCHorvath2013","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":6.16,"r":0.8368,"bias":-2.84,"lo":5.28,"hi":7.2,"p":9.258845012140745e-19},"all":{"MAE":6.27,"r":0.8871,"bias":-3.5}},{"clock":"PCSkinAndBlood","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":6.63,"r":0.7827,"bias":-2.59,"lo":5.59,"hi":7.89,"p":8.76604376949831e-17},"all":{"MAE":6.68,"r":0.8576,"bias":-3.28}},{"clock":"VidalBralo","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":9.55,"r":0.6249,"bias":-3.91,"lo":8.25,"hi":10.8,"p":1.541920574811764e-26},"all":{"MAE":9.47,"r":0.7272,"bias":-4.44}},{"clock":"Weidner","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":13.71,"r":0.5391,"bias":-10.41,"lo":12.11,"hi":15.41,"p":1.6326388291378594e-42},"all":{"MAE":13.72,"r":0.5435,"bias":-10.67}},{"clock":"ABEC","ours":false,"overlap":null,"cov":0.5487,"test":{"MAE":21.67,"r":0.9217,"bias":-21.67,"lo":20.17,"hi":23.08,"p":9.29316642215641e-110},"all":{"MAE":22.02,"r":0.9341,"bias":-22.02}},{"clock":"ENCen100","ours":false,"overlap":null,"cov":0.9596,"test":{"MAE":38.33,"r":0.6312,"bias":38.33,"lo":36.12,"hi":40.76,"p":1.3206717970109043e-175},"all":{"MAE":38.54,"r":0.5734,"bias":38.54}},{"clock":"Wu","ours":false,"overlap":null,"cov":1.0,"test":{"MAE":39.51,"r":0.6478,"bias":-39.51,"lo":37.36,"hi":41.59,"p":2.2922908245841458e-229},"all":{"MAE":39.78,"r":0.7046,"bias":-39.78}},{"clock":"RetroelementAgeV1","ours":false,"overlap":null,"cov":0.3235,"test":{"MAE":49.26,"r":0.8453,"bias":-49.26,"lo":47.45,"hi":51.03,"p":0.0},"all":{"MAE":49.31,"r":0.835,"bias":-49.31}},{"clock":"PedBE","ours":false,"overlap":null,"cov":0.9894,"test":{"MAE":50.81,"r":0.7474,"bias":-50.81,"lo":48.53,"hi":52.94,"p":0.0},"all":{"MAE":50.86,"r":0.7965,"bias":-50.86}}],"bias":{"decades":["<30","30s","40s","50s","60s","70s","80s","90+"],"clocks":{"Horvath2013":[1.26,2.59,2.41,-0.78,-2.61,-4.26,-7.35,-9.69],"Our clock":[0.95,1.56,2.13,0.88,0.5,-0.76,-2.79,-3.92],"Hannum":[7.59,8.83,8.63,5.98,4.32,3.21,0.93,0.31],"SkinAndBlood":[0.61,1.33,1.57,-0.11,-1.89,-4.87,-8.17,-11.91],"ZhangEN":[-11.95,-6.67,-2.5,-1.1,0.84,2.43,1.84,3.7],"AltumAge":[4.29,4.92,2.72,-0.09,-2.14,-3.72,-4.99,-6.7]}},"recal":[{"name":"PedBE","before":50.81,"after":7.35},{"name":"RetroelementAgeV1","before":49.26,"after":5.94},{"name":"Wu","before":39.51,"after":9.09},{"name":"ENCen100","before":38.33,"after":8.71},{"name":"ABEC","before":21.67,"after":3.82},{"name":"Weidner","before":13.71,"after":9.36},{"name":"VidalBralo","before":9.55,"after":8.64},{"name":"PCSkinAndBlood","before":6.63,"after":6.07},{"name":"PCHorvath2013","before":6.16,"after":5.38},{"name":"YingCausAge","before":5.89,"after":4.75},{"name":"Hannum","before":5.84,"after":3.69},{"name":"PCHannum","before":5.83,"after":3.6},{"name":"eABEC","before":5.6,"after":3.78},{"name":"ENCen40","before":5.17,"after":3.14},{"name":"Horvath2013","before":4.66,"after":4.42},{"name":"PipekElasticNet","before":4.62,"after":4.48},{"name":"Han","before":4.29,"after":4.32},{"name":"Lin","before":4.21,"after":4.22},{"name":"cABEC","before":4.03,"after":3.45},{"name":"SkinAndBlood","before":3.99,"after":3.61},{"name":"ZhangEN","before":3.83,"after":2.52},{"name":"IntrinClock","before":3.32,"after":3.32},{"name":"AltumAge","before":3.22,"after":2.65},{"name":"ZhangBLUP","before":0.65,"after":0.05}],"masking":{"fractions":[0.0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9],"ours":[3.26,3.6,4.32,4.93,5.69,6.56,7.54,8.57,9.46,10.53],"horvath":[4.66,7.08,9.34,9.62,12.5,15.65,17.29,19.81,22.88,25.2]},"coverage":[{"name":"RetroelementAgeV1","frac":0.3235,"n":1317},{"name":"RepliTali","frac":0.3448,"n":87},{"name":"ABEC","frac":0.5487,"n":1695},{"name":"eABEC","frac":0.6041,"n":1791},{"name":"GrimAge2","frac":0.9301,"n":1030},{"name":"GrimAge","frac":0.9301,"n":1030},{"name":"DNAmFitAge","frac":0.9374,"n":1341},{"name":"ENCen100","frac":0.9596,"n":198},{"name":"ENCen40","frac":0.9606,"n":559},{"name":"DNAmTL","frac":0.9714,"n":140},{"name":"PedBE","frac":0.9894,"n":94},{"name":"SkinAndBlood","frac":0.9974,"n":391},{"name":"YingAdaptAge","frac":0.998,"n":999},{"name":"ZhangEN","frac":0.9981,"n":514},{"name":"YingCausAge","frac":0.9983,"n":585},{"name":"cABEC","frac":0.9989,"n":1892},{"name":"DunedinPACE","frac":0.9992,"n":20000},{"name":"ZhangBLUP","frac":0.9994,"n":319607},{"name":"Wu","frac":1.0,"n":111},{"name":"Weidner","frac":1.0,"n":3},{"name":"IntrinClock","frac":1.0,"n":380},{"name":"Hannum","frac":1.0,"n":71},{"name":"AltumAge","frac":1.0,"n":20318},{"name":"PipekElasticNet","frac":1.0,"n":239},{"name":"Horvath2013","frac":1.0,"n":353},{"name":"Lin","frac":1.0,"n":99},{"name":"VidalBralo","frac":1.0,"n":8},{"name":"DNAmPhenoAge","frac":1.0,"n":513},{"name":"HRSInChPhenoAge","frac":1.0,"n":959},{"name":"DunedinPoAm38","frac":1.0,"n":46},{"name":"YingDamAge","frac":1.0,"n":1089},{"name":"Han","frac":1.0,"n":65},{"name":"ZhangMortality","frac":1.0,"n":10},{"name":"epiTOC2","frac":1.0,"n":163},{"name":"Knight","frac":1.0,"n":148},{"name":"LeeControl","frac":1.0,"n":546},{"name":"PCHorvath2013","frac":1.0,"n":78464},{"name":"PCHannum","frac":1.0,"n":78464},{"name":"PCSkinAndBlood","frac":1.0,"n":78464},{"name":"PCPhenoAge","frac":1.0,"n":78464},{"name":"PCDNAmTL","frac":1.0,"n":78464}],"cv":{"k":[500,1000,2000,5000,10000,20000,50000],"l1":[0.05,0.1,0.25,0.5,0.75,1.0],"mae":[[3.601,3.425,3.391,3.306,3.255,3.312,3.478],[3.61,3.435,3.444,3.357,3.286,3.319,3.438],[3.646,3.482,3.546,3.436,3.371,3.429,3.452],[3.734,3.58,3.641,3.53,3.436,3.535,3.558],[3.774,3.646,3.725,3.6,3.516,3.621,3.608],[3.811,3.732,3.792,3.634,3.59,3.667,3.665]]},"parsimony":[[1.0,9.25],[2.0,9.32],[3.0,9.04],[5.0,5.13],[10.0,5.15],[20.0,4.94],[50.0,4.01],[100.0,3.83],[200.0,3.71],[3176.0,3.17]],"nested":[[1.0,5000.0,0.1,1629.0,3.428],[2.0,5000.0,0.1,1707.0,3.313],[3.0,20000.0,0.1,2425.0,2.98],[4.0,20000.0,0.1,2477.0,3.132],[5.0,5000.0,0.1,1489.0,3.12]],"topCpgs":[{"cpg":"cg08097417","gene":"KLF14","w":0.186,"island":"Island","r":0.62,"chr":"7"},{"cpg":"cg04383128","gene":"intergenic","w":0.166,"island":"Shore","r":0.32,"chr":"6"},{"cpg":"cg14361627","gene":"KLF14","w":0.158,"island":"Island","r":0.62,"chr":"7"},{"cpg":"cg02452500","gene":"intergenic","w":0.146,"island":"OpenSea","r":0.31,"chr":"11"},{"cpg":"cg16867657","gene":"ELOVL2","w":0.145,"island":"Island","r":0.87,"chr":"6"},{"cpg":"cg13149736","gene":"LYPD6B","w":-0.142,"island":"Shore","r":-0.31,"chr":"2"},{"cpg":"cg16181396","gene":"ZIC1","w":0.14,"island":"Shore","r":0.47,"chr":"3"},{"cpg":"cg06158227","gene":"TUBGCP4","w":-0.139,"island":"Shore","r":-0.31,"chr":"15"},{"cpg":"cg03619256","gene":"ATXN7L1","w":0.138,"island":"Shore","r":0.32,"chr":"7"},{"cpg":"cg09879107","gene":"CNR1","w":-0.136,"island":"OpenSea","r":-0.29,"chr":"6"},{"cpg":"cg17757602","gene":"intergenic","w":0.136,"island":"Island","r":0.34,"chr":"5"},{"cpg":"cg10804656","gene":"intergenic","w":0.134,"island":"Island","r":0.4,"chr":"10"}],"island":{"regions":["CpG island","Shore","Shelf","Open sea"],"background":[31.0,23.2,9.7,36.1],"gain":[72.7,12.9,2.3,12.1],"loss":[2.8,47.9,9.6,39.7]},"overlap":[{"clock":"Hannum","size":69,"shared":60},{"clock":"Horvath2013","size":353,"shared":38},{"clock":"SkinAndBlood","size":390,"shared":119},{"clock":"ZhangEN","size":513,"shared":162},{"clock":"Lin","size":99,"shared":27},{"clock":"DNAmPhenoAge","size":513,"shared":34},{"clock":"GrimAge2","size":958,"shared":20},{"clock":"AltumAge","size":20318,"shared":185},{"clock":"Han","size":65,"shared":41},{"clock":"YingCausAge","size":580,"shared":30}],"summary":{"dataset":"GSE40279 (656 whole-blood samples, Illumina 450K)","cpgs_after_qc":470043,"train_n":524,"test_n":132,"best_hyperparameters":{"k":10000,"l1_ratio":0.05,"alpha":0.2},"clock_cpgs":3176,"test_MAE":3.263,"test_MAE_95CI":[2.715,4.022],"test_r":0.9386,"test_R2":0.8807,"nested_cv_MAE_mean_sd":[3.195,0.176],"oof_MAE_all_656":3.195,"oof_r_all_656":0.9512,"best_published_clock_test":["ZhangBLUP",0.654],"best_independent_published_clock_test":["AltumAge",3.221],"n_published_chronological_clocks":24,"n_clocks_total":41}}</script>
+<script>
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("site-data").textContent);
+  const REPO = "https://github.com/moradrama49-a11y/DNA-methylation-age-prediction";
+  const NS = "http://www.w3.org/2000/svg";
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const f1 = (v) => v.toFixed(1), f2 = (v) => v.toFixed(2);
+  const sgn = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+  // ------------------------------------------------ svg + tooltip helpers
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(p, x, y, s, o) { const t = el("text", Object.assign({ x, y, fill: css("--ink-2"), "font-size": 12 }, o || {}), p); t.textContent = s; return t; }
+  const scale = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+  function svgFor(box, w, h, label) { box.textContent = ""; return el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }, box); }
+  const widthOf = (box) => Math.max(300, box.clientWidth || 600);
+  function tipFor(viz) { let t = $(".tip", viz); if (!t) { t = mk("div", "tip"); t.setAttribute("role", "status"); viz.appendChild(t); } return t; }
+  function showTip(viz, tip, head, rows, px, py) {
+    tip.textContent = "";
+    tip.appendChild(mk("div", "t-head", head));
+    for (const r of rows) {
+      const row = mk("div", "t-row");
+      if (r.color) { const k = mk("span", "t-key"); k.style.background = r.color; row.appendChild(k); }
+      if (r.value !== "") row.appendChild(mk("span", "t-val", r.value));
+      row.appendChild(mk("span", "", r.label));
+      tip.appendChild(row);
+    }
+    tip.classList.add("on");
+    const vb = viz.getBoundingClientRect();
+    let x = px + 14, y = py + 14;
+    if (x + tip.offsetWidth > vb.width - 4) x = px - tip.offsetWidth - 14;
+    if (y + tip.offsetHeight > vb.height - 4) y = py - tip.offsetHeight - 14;
+    tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+  }
+  const hideTip = (tip) => tip.classList.remove("on");
+  function local(viz, e) { const vb = viz.getBoundingClientRect(); return [e.clientX - vb.left, e.clientY - vb.top]; }
+  function hoverMark(g, viz, head, rows, onIn, onOut) {
+    const tip = tipFor(viz);
+    g.setAttribute("tabindex", 0);
+    g.addEventListener("pointermove", (e) => { if (onIn) onIn(); showTip(viz, tip, head, rows, ...local(viz, e)); });
+    g.addEventListener("pointerleave", () => { if (onOut) onOut(); hideTip(tip); });
+    g.addEventListener("focus", () => { if (onIn) onIn(); const vb = viz.getBoundingClientRect(), gb = g.getBoundingClientRect(); showTip(viz, tip, head, rows, gb.left - vb.left + gb.width / 2, gb.top - vb.top); });
+    g.addEventListener("blur", () => { if (onOut) onOut(); hideTip(tip); });
+  }
+  function table(viz, head, rows, oursRow) {
+    const c = $(".tv-scroll", viz); if (!c) return;
+    c.textContent = "";
+    const t = mk("table"), th = mk("thead"), tb = mk("tbody"), hr = mk("tr");
+    head.forEach((h, i) => { const e = mk("th", i ? "n" : "", h); hr.appendChild(e); });
+    th.appendChild(hr);
+    rows.forEach((r, ri) => { const tr = mk("tr", ri === oursRow ? "ours" : ""); r.forEach((v, i) => tr.appendChild(mk("td", i ? "n" : "", v))); tb.appendChild(tr); });
+    t.append(th, tb); c.appendChild(t);
+  }
+  function legend(viz, items) {
+    const lg = $(".legend", viz); if (!lg) return;
+    lg.textContent = "";
+    for (const it of items) {
+      const k = mk("span", "key"), s = mk("span", it.shape || "swatch");
+      s.style.background = it.color;
+      if (it.hollow) { s.style.background = "transparent"; s.style.border = "2px solid " + it.color; }
+      k.append(s, document.createTextNode(it.label)); lg.appendChild(k);
+    }
+  }
+  function gridY(svg, ticks, y, x0, x1, fmt, zero) {
+    for (const v of ticks) {
+      el("line", { x1: x0, x2: x1, y1: y(v), y2: y(v), stroke: v === zero ? css("--axis") : css("--grid") }, svg);
+      txt(svg, x0 - 8, y(v) + 4, fmt(v), { "text-anchor": "end", style: "font-variant-numeric: tabular-nums" });
+    }
+  }
+  function barPath(x0, x1, y0, h, r) {          // rounded data end, square at the baseline (either direction)
+    const dir = x1 >= x0 ? 1 : -1, len = Math.abs(x1 - x0); r = Math.min(r, len / 2, h / 2);
+    if (len < 0.5) return `M${x0},${y0} h0 v${h} h0 Z`;
+    const xe = x1 - dir * r;
+    return `M${x0},${y0} H${xe} Q${x1},${y0} ${x1},${y0 + r} V${y0 + h - r} Q${x1},${y0 + h} ${xe},${y0 + h} H${x0} Z`;
+  }
+  function colPath(x0, w, yb, yt, r) {          // vertical bar, rounded top
+    const h = yb - yt; r = Math.min(r, w / 2, h / 2);
+    if (h < 0.5) return `M${x0},${yb} h${w} v0 h${-w} Z`;
+    return `M${x0},${yb} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x0 + w - r} Q${x0 + w},${yt} ${x0 + w},${yt + r} V${yb} Z`;
+  }
+
+  // ------------------------------------------------ generic line chart with crosshair
+  function lineChart(viz, cats, series, opt) {
+    const box = $(".chart", viz), W = widthOf(box), H = opt.height || 320;
+    const m = { l: 46, r: opt.endLabels === false ? 16 : 104, t: 12, b: 44 };
+    const svg = svgFor(box, W, H, opt.aria); svg.setAttribute("tabindex", 0);
+    const x = scale(0, cats.length - 1, m.l, W - m.r), y = scale(opt.min, opt.max, H - m.b, m.t);
+    gridY(svg, opt.ticks, y, m.l, W - m.r, opt.fmt, opt.zero);
+    const every = (W - m.l - m.r) / cats.length < 38 ? 2 : 1;
+    cats.forEach((c, i) => { if (i % every === 0) txt(svg, x(i), H - m.b + 18, c, { "text-anchor": "middle" }); });
+    txt(svg, (m.l + W - m.r) / 2, H - 6, opt.xTitle, { "text-anchor": "middle" });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), opacity: 0 }, svg);
+    const ends = [];
+    for (const s of series) {
+      el("path", { d: s.values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      s.values.forEach((v, i) => el("circle", { cx: x(i), cy: y(v), r: 4, fill: s.color, stroke: css("--surface"), "stroke-width": 2 }, svg));
+      ends.push({ y: y(s.values[s.values.length - 1]), s });
+    }
+    if (opt.endLabels !== false) {
+      ends.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+      for (const e of ends) txt(svg, W - m.r + 8, e.y + 4, `${e.s.name} ${opt.fmt(e.s.values[e.s.values.length - 1])}`, { fill: css("--ink"), "font-size": 12 });
+    }
+    if (series.length > 1) legend(viz, series.map((s) => ({ label: s.name, color: s.color })));
+    const tip = tipFor(viz);
+    let cur = opt.start === undefined ? -1 : opt.start;
+    function at(i, silent) {
+      cur = i; cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", 1);
+      if (opt.onIndex) opt.onIndex(i);
+      if (silent) return;
+      const vb = viz.getBoundingClientRect(), sb = svg.getBoundingClientRect(), k = sb.width / W;
+      showTip(viz, tip, opt.tipHead(cats[i]), series.map((s) => ({ value: opt.fmt(s.values[i]), label: s.name, color: s.color })), sb.left - vb.left + x(i) * k, sb.top - vb.top + m.t * k + 10);
+    }
+    const off = () => { hideTip(tip); if (opt.keepCross && cur >= 0) at(cur, true); else cross.setAttribute("opacity", 0); };
+    svg.addEventListener("pointermove", (e) => {
+      const sb = svg.getBoundingClientRect(), px = (e.clientX - sb.left) * (W / sb.width);
+      if (px < m.l - 20 || px > W - m.r + 20) return off();
+      at(Math.max(0, Math.min(cats.length - 1, Math.round((px - m.l) / ((W - m.l - m.r) / Math.max(1, cats.length - 1))))));
+    });
+    svg.addEventListener("pointerleave", off);
+    svg.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { at(Math.min(cats.length - 1, cur + 1)); e.preventDefault(); }
+      if (e.key === "ArrowLeft") { at(Math.max(0, cur < 0 ? 0 : cur - 1)); e.preventDefault(); }
+    });
+    svg.addEventListener("focus", () => at(cur < 0 ? cats.length - 1 : cur));
+    svg.addEventListener("blur", off);
+    if (cur >= 0) at(cur, true);
+    table(viz, [opt.catHead].concat(series.map((s) => s.name)), cats.map((c, i) => [c].concat(series.map((s) => opt.fmt(s.values[i])))));
+    return { at };
+  }
+
+  // ------------------------------------------------ static text
+  const S = D.summary;
+  function fillKeys() {
+    $$('[data-k="mae"]').forEach((e) => { e.textContent = ""; e.append(f2(S.test_MAE) + " ", Object.assign(mk("small"), { textContent: "years" })); });
+    $$('[data-k="mae-sub"]').forEach((e) => (e.textContent = `95% CI ${f2(S.test_MAE_95CI[0])}\u2013${f2(S.test_MAE_95CI[1])} \u00b7 132 people`));
+    $$('[data-k="r"]').forEach((e) => (e.textContent = f2(S.test_r)));
+    $$('[data-k="r-sub"]').forEach((e) => (e.textContent = `R\u00b2 = ${f2(S.test_R2)} on the test set`));
+    $$('[data-k="cpgs"]').forEach((e) => (e.textContent = S.clock_cpgs.toLocaleString("en-US")));
+    $$('[data-k="nested"]').forEach((e) => { e.textContent = ""; e.append(f2(S.nested_cv_MAE_mean_sd[0]) + " ", Object.assign(mk("small"), { textContent: `\u00b1 ${f2(S.nested_cv_MAE_mean_sd[1])} y` })); });
+    $$('[data-k="ours-text"]').forEach((e) => (e.textContent = `On the 132 test people the clock is off by ${f2(S.test_MAE)} years on average (95% CI ${f2(S.test_MAE_95CI[0])} to ${f2(S.test_MAE_95CI[1])}), and its predictions correlate with real age at r = ${f2(S.test_r)}.`));
+    $$('[data-k="baseline"]').forEach((e) => (e.textContent = f1(D.baseline)));
+    const h = D.overlap.find((o) => o.clock === "Hannum"), hv = D.overlap.find((o) => o.clock === "Horvath2013");
+    $$('[data-k="overlap"]').forEach((e) => (e.textContent = `Our clock shares ${h.shared} of Hannum's ${h.size} CpGs on this chip and ${hv.shared} of Horvath's ${hv.size}: it found the same signal on its own.`));
+    const nb = $("#nested-table tbody");
+    D.nested.forEach((r) => { const tr = mk("tr"); [String(r[0]), r[1].toLocaleString("en-US"), String(r[2]), r[3].toLocaleString("en-US"), f2(r[4])].forEach((v, i) => tr.appendChild(mk("td", i ? "n" : "", v))); nb.appendChild(tr); });
+    const benchBy = Object.fromEntries(D.bench.map((b) => [b.clock, b]));
+    const cb = $("#corr-table tbody");
+    [["Our ElasticNet clock", "Our clock", "Adult blood, 450K"], ["ABEC", "ABEC", "Adult blood, EPIC chip"], ["RetroelementAgeV1", "RetroelementAgeV1", "EPIC chip"], ["ENCen100", "ENCen100", "People aged 100+"], ["PedBE", "PedBE", "Children, cheek cells"]]
+      .forEach(([k, lab, built], i) => { const b = benchBy[k], tr = mk("tr", i === 0 ? "ours" : ""); [lab, built, f2(b.test.r), f1(b.test.MAE), Math.round(b.cov * 100) + "%"].forEach((v, j) => tr.appendChild(mk("td", j >= 2 ? "n" : "", v))); cb.appendChild(tr); });
+  }
+
+  // ------------------------------------------------ LEARN: one-CpG clock
+  function drawElovl() {
+    const viz = $("#viz-elovl"), box = $(".chart", viz), E = D.elovl2, W = widthOf(box), H = Math.round(Math.min(380, W * 0.7));
+    const m = { l: 46, r: 16, t: 10, b: 42 }, svg = svgFor(box, W, H, "Scatter plot of ELOVL2 methylation against age with a fitted line.");
+    const ymin = Math.floor(E.min * 10) / 10, ymax = Math.ceil(E.max * 10) / 10;
+    const x = scale(10, 110, m.l, W - m.r), y = scale(ymin, ymax, H - m.b, m.t);
+    const yt = []; for (let v = ymin; v <= ymax + 1e-9; v += 0.1) yt.push(Math.round(v * 10) / 10);
+    gridY(svg, yt, y, m.l, W - m.r, (v) => v.toFixed(1));
+    for (const v of [10, 30, 50, 70, 90, 110]) txt(svg, x(v), H - m.b + 18, v, { "text-anchor": "middle" });
+    txt(svg, (m.l + W - m.r) / 2, H - 6, "Age (years)", { "text-anchor": "middle" });
+    const g = el("g", { opacity: 0.6 }, svg);
+    E.age.forEach((a, i) => el("circle", { cx: x(a), cy: y(E.beta[i]), r: 3.5, fill: css("--s3") }, g));
+    const bAt = (age) => (age - E.intercept) / E.slope;
+    const aAt = (b) => E.intercept + E.slope * b, a0 = Math.max(10, aAt(ymin)), a1 = Math.min(110, aAt(ymax));
+    el("line", { x1: x(a0), y1: y(bAt(a0)), x2: x(a1), y2: y(bAt(a1)), stroke: css("--ink"), "stroke-width": 2 }, svg);
+    const hl = el("line", { x1: m.l, x2: W - m.r, stroke: css("--s2"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
+    const vl = el("line", { y1: m.t, y2: H - m.b, stroke: css("--s2"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
+    const dot = el("circle", { r: 6, fill: css("--s2"), stroke: css("--surface"), "stroke-width": 2 }, svg);
+    const slider = $("#elovl-slider");
+    slider.min = E.min; slider.max = E.max;
+    if (!slider.dataset.init) { slider.value = 0.7; slider.dataset.init = "1"; }
+    function upd() {
+      const b = Number(slider.value), age = E.intercept + E.slope * b, ac = Math.max(10, Math.min(110, age));
+      hl.setAttribute("y1", y(b)); hl.setAttribute("y2", y(b)); vl.setAttribute("x1", x(ac)); vl.setAttribute("x2", x(ac));
+      dot.setAttribute("cx", x(ac)); dot.setAttribute("cy", y(b));
+      $("#elovl-beta").textContent = b.toFixed(3);
+      const v = $("#elovl-age"); v.textContent = ""; v.append(String(Math.round(age)) + " ", Object.assign(mk("small"), { textContent: "years" }));
+      slider.setAttribute("aria-valuetext", `beta ${b.toFixed(3)}, estimated age ${Math.round(age)} years`);
+    }
+    slider.oninput = upd; upd();
+    $("#elovl-r").textContent = f2(E.r); $("#elovl-mae").textContent = f1(E.testMAE);
+  }
+  const GLOSS = [
+    ["DNA methylation", "Small chemical tags (methyl groups) attached to DNA. Some change steadily as we age."],
+    ["CpG site", "A spot in the DNA where a methyl tag can sit. The 450K chip measures about 470,000."],
+    ["Beta value", "The share of cells carrying the tag at one CpG, from 0 to 1. This is the model's input."],
+    ["Epigenetic clock", "A formula that turns beta values into an age: age = intercept + \u03a3 weight \u00d7 beta."],
+    ["Biological age", "How old the body really is. It can run ahead of or behind calendar age."],
+    ["GEO and GSE40279", "GEO is NCBI's public database of gene data. GSE40279 is our dataset: 656 adults, blood, 450K chip."],
+    ["450K vs EPIC chip", "Two Illumina chips. EPIC is newer and measures different CpGs, so EPIC clocks miss many CpGs on 450K data."],
+    ["Regression", "Predicting a number (here, age in years) from inputs (here, beta values)."],
+    ["p \u226b n", "Far more features (470,043 CpGs) than people (656). Plain regression then has no unique answer."],
+    ["ElasticNet", "Linear regression with two penalties: L1 sets most weights to zero, L2 keeps correlated CpGs together."],
+    ["l1_ratio", "How much of the ElasticNet penalty is L1 (lasso). Ours is 0.05: almost pure ridge (L2)."],
+    ["Alpha", "How strong the ElasticNet penalty is overall. Ours is 0.20."],
+    ["Feature selection", "Choosing which CpGs the model uses. We keep the top k by correlation, then let L1 zero out the rest."],
+    ["Data leakage", "Information from the validation or test people reaching training. We avoid it by re-fitting the filter inside every fold."],
+    ["Cross-validation", "Split the training people into 5 parts; train on 4, check on 1; repeat for each part."],
+    ["Nested cross-validation", "Cross-validation inside cross-validation. It gives an honest prediction for all 656 people."],
+    ["Test set", "The 132 people locked away until the final score. The model never saw them."],
+    ["MAE", "Mean absolute error: how many years the predictions are off on average. Ours: 3.26."],
+    ["Pearson r", "How well predictions follow a straight line with real age. It does not measure the error in years."],
+    ["R\u00b2", "The share of the age differences that the model explains. Ours: 0.88 on the test set."],
+    ["Bias", "The average of predicted minus real age: positive means the clock predicts too old."],
+    ["Recalibration", "Fixing a clock with a straight line, new age = a + b \u00d7 old prediction, fitted on training people."],
+    ["Bootstrap interval", "Resampling the test people 2,000 times to get a 95% range for a score."],
+    ["Holm correction", "An adjustment of p-values when many comparisons are made, so chance differences are not called real."],
+    ["pyaging", "A Python package (de Lima Camillo, 2024) with 50+ published aging clocks. We ran 41 of them."],
+    ["Age acceleration", "Predicted age minus real age for one person. Positive means the body looks older than the birthday."],
+    ["CpG island, shore, shelf, open sea", "Regions of the genome: islands are CpG-dense; shores are next to them, then shelves, then open sea."],
+  ];
+  function initGlossary() {
+    const g = $("#gloss");
+    GLOSS.forEach(([t, d]) => { const c = mk("div", "card"); c.dataset.text = (t + " " + d).toLowerCase(); c.append(mk("h4", "", t), mk("p", "", d)); g.appendChild(c); });
+    $("#gloss-search").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase(); let n = 0;
+      $$(".card", g).forEach((c) => { const on = !q || c.dataset.text.includes(q); c.hidden = !on; if (on) n++; });
+      $("#gloss-empty").hidden = n > 0;
+    });
+  }
+
+  // ------------------------------------------------ METHOD charts
+  function drawCohort() {
+    const viz = $("#viz-cohort"), box = $(".chart", viz), C = D.cohort, W = widthOf(box), H = 300;
+    const tot = C.decades.map((_, i) => C.female[i] + C.male[i]);
+    const m = { l: 40, r: 10, t: 22, b: 44 }, svg = svgFor(box, W, H, "Column chart of people per age group.");
+    const max = 180, y = scale(0, max, H - m.b, m.t), band = (W - m.l - m.r) / C.decades.length, bw = Math.min(24, band * 0.6);
+    gridY(svg, [0, 60, 120, 180], y, m.l, W - m.r, (v) => v, 0);
+    C.decades.forEach((d, i) => {
+      const cx = m.l + band * i + band / 2;
+      const g = el("g", {}, svg);
+      el("rect", { x: cx - band / 2, y: m.t, width: band, height: H - m.b - m.t, fill: "transparent" }, g);
+      const p = el("path", { d: colPath(cx - bw / 2, bw, y(0), y(tot[i]), 4), fill: css("--after") }, g);
+      txt(g, cx, y(tot[i]) - 6, tot[i], { "text-anchor": "middle", fill: css("--ink") });
+      txt(svg, cx, H - m.b + 18, d, { "text-anchor": "middle" });
+      hoverMark(g, viz, `Age group ${d}`, [{ value: String(tot[i]), label: "people" }, { value: String(C.female[i]), label: "women" }, { value: String(C.male[i]), label: "men" }], () => (p.style.filter = "brightness(1.1)"), () => (p.style.filter = ""));
+    });
+    txt(svg, (m.l + W - m.r) / 2, H - 6, "Age group (years)", { "text-anchor": "middle" });
+    table(viz, ["Age group", "People", "Women", "Men"], C.decades.map((d, i) => [d, String(tot[i]), String(C.female[i]), String(C.male[i])]));
+  }
+  const RAMP = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
+  function rampColor(t) { const k = Math.max(0, Math.min(1, t)) * (RAMP.length - 1), i = Math.floor(k), f = k - i; if (i >= RAMP.length - 1) return RAMP[RAMP.length - 1];
+    const a = RAMP[i], b = RAMP[i + 1], h = (s, o) => parseInt(s.substr(o, 2), 16), mix = (o) => Math.round(h(a, o) + (h(b, o) - h(a, o)) * f).toString(16).padStart(2, "0");
+    return "#" + mix(1) + mix(3) + mix(5); }
+  function drawHeat() {
+    const viz = $("#viz-heat"), box = $(".chart", viz), C = D.cv, W = widthOf(box);
+    const m = { l: 62, r: 10, t: 8, b: 50 }, cw = (W - m.l - m.r) / C.k.length, ch = 34, H = m.t + ch * C.l1.length + m.b;
+    const svg = svgFor(box, W, H, "Heatmap of the best cross-validated error for each filter size and penalty mix.");
+    const all = C.mae.flat(), lo = Math.min(...all), hi = Math.max(...all);
+    let best = [0, 0]; C.mae.forEach((row, i) => row.forEach((v, j) => { if (v === lo) best = [i, j]; }));
+    C.l1.forEach((l, i) => {
+      txt(svg, m.l - 8, m.t + ch * i + ch / 2 + 4, String(l), { "text-anchor": "end" });
+      C.k.forEach((k, j) => {
+        const v = C.mae[i][j], t = (v - lo) / (hi - lo), fill = rampColor(0.05 + t * 0.95);
+        const g = el("g", {}, svg);
+        const r = el("rect", { x: m.l + cw * j + 1, y: m.t + ch * i + 1, width: cw - 2, height: ch - 2, rx: 3, fill }, g);
+        if (i === best[0] && j === best[1]) {
+          el("rect", { x: m.l + cw * j + 1, y: m.t + ch * i + 1, width: cw - 2, height: ch - 2, rx: 3, fill: "none", stroke: css("--s2"), "stroke-width": 3 }, g);
+          txt(g, m.l + cw * j + cw / 2, m.t + ch * i + ch / 2 + 4, "best", { "text-anchor": "middle", fill: t > 0.45 ? "#ffffff" : "#0b0b0b", "font-weight": 700 });
+        }
+        hoverMark(g, viz, `k = ${k.toLocaleString("en-US")}, l1_ratio = ${l}`, [{ value: f2(v) + " y", label: "best CV error" }], () => r.setAttribute("opacity", 0.8), () => r.setAttribute("opacity", 1));
+      });
+    });
+    C.k.forEach((k, j) => txt(svg, m.l + cw * j + cw / 2, m.t + ch * C.l1.length + 16, k >= 1000 ? (k / 1000) + "K" : String(k), { "text-anchor": "middle" }));
+    txt(svg, m.l + (W - m.l - m.r) / 2, H - 8, "k = CpGs kept by the filter", { "text-anchor": "middle" });
+    txt(svg, 12, m.t + (ch * C.l1.length) / 2, "l1_ratio", { "text-anchor": "middle", transform: `rotate(-90 12 ${m.t + (ch * C.l1.length) / 2})` });
+    table(viz, ["l1_ratio"].concat(C.k.map((k) => "k " + k.toLocaleString("en-US"))), C.l1.map((l, i) => [String(l)].concat(C.mae[i].map(f2))));
+  }
+  function drawPars() {
+    const viz = $("#viz-pars"), P = D.parsimony;
+    lineChart(viz, P.map((p) => p[0].toLocaleString("en-US")), [{ name: "Test MAE", values: P.map((p) => p[1]), color: css("--s2") }],
+      { min: 0, max: 10, ticks: [0, 2, 4, 6, 8, 10], fmt: (v) => (Number.isInteger(v) ? String(v) : f2(v)), zero: 0, xTitle: "Number of top CpGs used", catHead: "CpGs", endLabels: false, height: 280,
+        tipHead: (c) => `${c} CpGs`, aria: "Line chart of test error against the number of CpGs used." });
+  }
+
+  // ------------------------------------------------ RESULTS: scatter
+  function drawScatter() {
+    const viz = $("#viz-scatter"), box = $(".chart", viz), P = D.people, W = widthOf(box), H = Math.round(Math.min(440, W * 0.82));
+    const m = { l: 46, r: 16, t: 26, b: 42 }, svg = svgFor(box, W, H, `Scatter plot of predicted against real age for 132 test people; mean error ${f2(S.test_MAE)} years.`);
+    const x = scale(10, 110, m.l, W - m.r), y = scale(10, 110, H - m.b, m.t), ticks = [10, 30, 50, 70, 90, 110];
+    gridY(svg, ticks, y, m.l, W - m.r, (v) => v);
+    for (const v of ticks) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: css("--grid") }, svg); txt(svg, x(v), H - m.b + 18, v, { "text-anchor": "middle" }); }
+    txt(svg, (m.l + W - m.r) / 2, H - 6, "Real age (years)", { "text-anchor": "middle" });
+    txt(svg, 12, (m.t + H - m.b) / 2, "Predicted age (years)", { "text-anchor": "middle", transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})` });
+    el("line", { x1: x(10), y1: y(10), x2: x(110), y2: y(110), stroke: css("--ref"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
+    txt(svg, x(110), m.t - 9, "Perfect prediction (dashed)", { "text-anchor": "end" });
+    const dots = P.map((p) => el("circle", { cx: x(p.age), cy: y(p.pred), r: 4, fill: css("--s2"), stroke: css("--surface"), "stroke-width": 2 }, svg));
+    const tip = tipFor(viz); let hot = -1;
+    const reset = () => { if (hot >= 0) dots[hot].setAttribute("r", 4); hot = -1; hideTip(tip); };
+    svg.addEventListener("pointermove", (e) => {
+      const r = svg.getBoundingClientRect(), k = W / r.width, px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
+      let best = -1, bd = 24 * 24;
+      P.forEach((p, i) => { const dx = x(p.age) - px, dy = y(p.pred) - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
+      if (best < 0) return reset();
+      if (hot >= 0) dots[hot].setAttribute("r", 4); hot = best; dots[best].setAttribute("r", 6);
+      const p = P[best];
+      showTip(viz, tip, `Person ${p.id} (click to explore)`, [{ value: f1(p.pred), label: "predicted age", color: css("--s2") }, { value: String(p.age), label: "real age" }, { value: sgn(p.pred - p.age), label: "years off" }], ...local(viz, e));
+    });
+    svg.addEventListener("pointerleave", reset);
+    svg.addEventListener("click", () => { if (hot >= 0) { personIdx = hot; location.hash = "#explore"; } });
+    table(viz, ["Person", "Real age", "Predicted age", "Years off"], P.map((p) => [String(p.id), String(p.age), f1(p.pred), sgn(p.pred - p.age)]));
+  }
+
+  // ------------------------------------------------ RESULTS: benchmark explorer
+  const bench = { metric: "MAE", cohort: "test", overlap: "all" };
+  function drawBench() {
+    const viz = $("#viz-bench"), box = $(".chart", viz), W = widthOf(box);
+    const M = bench.metric, key = bench.cohort;
+    let rows = D.bench.filter((b) => b[key]).filter((b) => bench.overlap === "all" || !b.overlap);
+    const val = (b) => b[key][M];
+    rows.sort((a, b) => (M === "r" ? val(b) - val(a) : M === "MAE" ? val(a) - val(b) : val(b) - val(a)));
+    const titles = { MAE: "Mean absolute error (years): lower is better", r: "Pearson correlation with real age: higher looks better", bias: "Bias, predicted minus real (years): 0 is best" };
+    $("#bench-title").textContent = titles[M];
+    $("#bench-sub").textContent = (key === "test" ? "132 test people" : "All 656 people (our clock: nested-CV out-of-fold predictions)") + ". Hover a bar for details.";
+    const narrow = W < 520, band = 26, bh = 16, labelW = narrow ? 120 : 190;
+    const m = { l: labelW, r: 52, t: 6, b: 26 }, H = m.t + rows.length * band + m.b;
+    const svg = svgFor(box, W, H, titles[M]);
+    let lo, hi, ticks;
+    if (M === "MAE") { hi = Math.ceil(Math.max(...rows.map(val)) / 10) * 10; lo = 0; ticks = []; for (let v = 0; v <= hi; v += 10) ticks.push(v); }
+    else if (M === "r") { lo = 0; hi = 1; ticks = [0, 0.25, 0.5, 0.75, 1]; }
+    else { const a = Math.ceil(Math.max(...rows.map((b) => Math.abs(val(b)))) / 10) * 10; lo = -a; hi = a; ticks = []; for (let v = -a; v <= a; v += 10) ticks.push(v); }
+    const x = scale(lo, hi, m.l, W - m.r), x0 = x(M === "bias" ? 0 : lo);
+    for (const v of ticks) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? css("--axis") : css("--grid") }, svg); txt(svg, x(v), H - m.b + 16, M === "r" ? String(v) : (v > 0 && M === "bias" ? "+" + v : v < 0 ? "\u2212" + Math.abs(v) : v), { "text-anchor": "middle" }); }
+    const fmtV = (v) => (M === "r" ? v.toFixed(3) : M === "bias" ? sgn(v) : f2(v));
+    rows.forEach((b, i) => {
+      const yy = m.t + i * band + (band - bh) / 2, v = val(b), x1 = x(v);
+      const color = b.ours ? css("--s2") : b.overlap ? css("--neutral-soft") : css("--neutral");
+      const g = el("g", {}, svg);
+      el("rect", { x: 0, y: m.t + i * band, width: W, height: band, fill: "transparent" }, g);
+      const p = el("path", { d: barPath(x0, x1, yy, bh, 4), fill: color }, g);
+      const name = b.clock + (b.overlap === "suspected" ? " *" : b.overlap === "known" ? " \u2020" : "");
+      txt(g, m.l - 8, yy + bh / 2 + 4, narrow && name.length > 17 ? name.slice(0, 16) + "\u2026" : name, { "text-anchor": "end", fill: b.ours ? css("--ink") : css("--ink-2"), "font-weight": b.ours ? 650 : 400 });
+      const lx = v >= 0 || M !== "bias" ? x1 + 6 : x1 - 6;
+      txt(g, lx, yy + bh / 2 + 4, fmtV(v), { "text-anchor": v >= 0 || M !== "bias" ? "start" : "end", fill: css("--ink"), style: "font-variant-numeric: tabular-nums" });
+      const t = b[key], rowsTip = [{ value: f2(t.MAE) + " y", label: "error (MAE)" }, { value: t.r.toFixed(3), label: "Pearson r" }, { value: sgn(t.bias) + " y", label: "bias" }, { value: Math.round(b.cov * 100) + "%", label: "of its CpGs found" }];
+      if (key === "test" && t.lo !== undefined) rowsTip.splice(1, 0, { value: `${f2(t.lo)}\u2013${f2(t.hi)}`, label: "95% interval" });
+      if (key === "test" && t.p !== null && t.p !== undefined) rowsTip.push({ value: t.p < 0.001 ? "< 0.001" : f2(t.p), label: "Holm p vs ours" });
+      if (b.overlap === "suspected") rowsTip.push({ value: "", label: "* very likely trained on this dataset" });
+      if (b.overlap === "known") rowsTip.push({ value: "", label: "\u2020 trained on this cohort" });
+      hoverMark(g, viz, b.clock, rowsTip, () => (p.style.filter = "brightness(1.08)"), () => (p.style.filter = ""));
+    });
+    table(viz, ["Clock", "MAE (years)", "Pearson r", "Bias (years)", "CpGs found"], rows.map((b) => [b.clock, f2(b[key].MAE), b[key].r.toFixed(3), sgn(b[key].bias), Math.round(b.cov * 100) + "%"]), rows.findIndex((b) => b.ours));
+  }
+  function initBenchControls() {
+    $$("#viz-bench .pills").forEach((grp) => grp.addEventListener("click", (e) => {
+      const btn = e.target.closest("button"); if (!btn) return;
+      $$("button", grp).forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      bench[grp.dataset.ctl] = btn.dataset.v; drawBench();
+    }));
+  }
+
+  // ------------------------------------------------ RESULTS: why clocks fail
+  function drawMask() {
+    const viz = $("#viz-mask"), M = D.masking, cats = M.fractions.map((f) => Math.round(f * 100) + "%");
+    const slider = $("#mask-slider");
+    const setReadout = (i) => {
+      $("#mask-share").textContent = `Our clock, ${cats[i]} hidden`;
+      const a = $("#mask-ours"), b = $("#mask-hv");
+      a.textContent = ""; a.append(f1(M.ours[i]) + " ", Object.assign(mk("small"), { textContent: "years" }));
+      b.textContent = ""; b.append(f1(M.horvath[i]) + " ", Object.assign(mk("small"), { textContent: "years" }));
+      slider.value = i; slider.setAttribute("aria-valuetext", `${cats[i]} hidden`);
+    };
+    const ch = lineChart(viz, cats, [{ name: "Horvath2013", values: M.horvath, color: css("--s1") }, { name: "Our clock", values: M.ours, color: css("--s2") }],
+      { min: 0, max: 30, ticks: [0, 5, 10, 15, 20, 25, 30], fmt: (v) => (Number.isInteger(v) ? String(v) : f1(v)), zero: 0, xTitle: "Share of CpGs hidden", catHead: "Share hidden",
+        tipHead: (c) => `${c} of CpGs hidden`, aria: "Line chart of error against the share of CpGs hidden.", start: Number(slider.value), keepCross: true, onIndex: setReadout });
+    slider.oninput = () => ch.at(Number(slider.value), true);
+  }
+  function drawCoverage() {
+    const viz = $("#viz-cov"), box = $(".chart", viz), W = widthOf(box);
+    const rows = D.coverage.filter((c) => c.frac < 0.99);
+    const band = 24, bh = 14, m = { l: 140, r: 46, t: 4, b: 22 }, H = m.t + rows.length * band + m.b;
+    const svg = svgFor(box, W, H, "Bar chart of the share of each clock's CpGs found on the 450K chip.");
+    const x = scale(0, 1, m.l, W - m.r);
+    for (const v of [0, 0.5, 1]) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? css("--axis") : css("--grid") }, svg); txt(svg, x(v), H - m.b + 15, Math.round(v * 100) + "%", { "text-anchor": "middle" }); }
+    rows.forEach((c, i) => {
+      const yy = m.t + i * band + (band - bh) / 2, g = el("g", {}, svg);
+      el("rect", { x: 0, y: m.t + i * band, width: W, height: band, fill: "transparent" }, g);
+      const p = el("path", { d: barPath(x(0), x(c.frac), yy, bh, 4), fill: css("--after") }, g);
+      txt(g, m.l - 8, yy + bh / 2 + 4, c.name, { "text-anchor": "end" });
+      txt(g, x(c.frac) + 6, yy + bh / 2 + 4, Math.round(c.frac * 100) + "%", { fill: css("--ink") });
+      hoverMark(g, viz, c.name, [{ value: Math.round(c.frac * 100) + "%", label: `of ${c.n.toLocaleString("en-US")} CpGs found` }], () => (p.style.filter = "brightness(1.1)"), () => (p.style.filter = ""));
+    });
+    table(viz, ["Clock", "CpGs in clock", "Found on chip"], rows.map((c) => [c.name, c.n.toLocaleString("en-US"), Math.round(c.frac * 100) + "%"]));
+  }
+  const BIAS_COLORS = { "Horvath2013": "--s1", "Our clock": "--s2", "Hannum": "--s3", "SkinAndBlood": "--s4", "ZhangEN": "--s5", "AltumAge": "--s6" };
+  const biasOn = new Set(["Horvath2013", "Our clock", "Hannum"]);
+  function initBiasChips() {
+    const wrap = $("#bias-chips");
+    Object.keys(BIAS_COLORS).forEach((name) => {
+      const b = mk("button", "chip"); b.setAttribute("aria-pressed", String(biasOn.has(name)));
+      const sw = mk("span", "sw"); sw.dataset.var = BIAS_COLORS[name]; b.append(sw, document.createTextNode(name));
+      b.addEventListener("click", () => { if (biasOn.has(name)) { if (biasOn.size > 1) biasOn.delete(name); } else biasOn.add(name); b.setAttribute("aria-pressed", String(biasOn.has(name))); drawBias(); });
+      wrap.appendChild(b);
+    });
+  }
+  function drawBias() {
+    $$("#bias-chips .sw").forEach((s) => (s.style.background = css(s.dataset.var)));
+    const B = D.bias, names = Object.keys(BIAS_COLORS).filter((n) => biasOn.has(n));
+    lineChart($("#viz-bias"), B.decades, names.map((n) => ({ name: n, values: B.clocks[n], color: css(BIAS_COLORS[n]) })),
+      { min: -12, max: 12, ticks: [-12, -8, -4, 0, 4, 8, 12], fmt: (v) => (Number.isInteger(v) ? (v > 0 ? "+" + v : v < 0 ? "\u2212" + Math.abs(v) : "0") : sgn(v)), zero: 0,
+        xTitle: "Age group (years)", catHead: "Age group", tipHead: (c) => `Age group ${c}`, aria: "Line chart of mean error by age group." });
+  }
+  function drawRecal() {
+    const viz = $("#viz-recal"), box = $(".chart", viz), W = widthOf(box), rows = D.recal;
+    const band = 22, m = { l: 128, r: 40, t: 4, b: 26 }, H = m.t + rows.length * band + m.b;
+    const svg = svgFor(box, W, H, "Dot chart of each clock's error before and after recalibration.");
+    const x = scale(0, 52, m.l, W - m.r);
+    for (const v of [0, 10, 20, 30, 40, 50]) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? css("--axis") : css("--grid") }, svg); txt(svg, x(v), H - m.b + 16, v, { "text-anchor": "middle" }); }
+    rows.forEach((r, i) => {
+      const cy = m.t + i * band + band / 2, g = el("g", {}, svg);
+      el("rect", { x: 0, y: m.t + i * band, width: W, height: band, fill: "transparent" }, g);
+      txt(g, m.l - 8, cy + 4, r.name, { "text-anchor": "end", "font-size": 11.5 });
+      el("line", { x1: x(r.after), x2: x(r.before), y1: cy, y2: cy, stroke: css("--neutral-soft"), "stroke-width": 2 }, g);
+      el("circle", { cx: x(r.before), cy, r: 4.5, fill: css("--surface"), stroke: css("--neutral"), "stroke-width": 2 }, g);
+      el("circle", { cx: x(r.after), cy, r: 4.5, fill: css("--after"), stroke: css("--surface"), "stroke-width": 2 }, g);
+      if (r.before - r.after > 8) txt(g, x(r.before) + 8, cy + 4, f1(r.before), { "font-size": 11, fill: css("--ink") });
+      hoverMark(g, viz, r.name, [{ value: f2(r.before) + " y", label: "before", color: css("--neutral") }, { value: f2(r.after) + " y", label: "after", color: css("--after") }]);
+    });
+    legend(viz, [{ label: "Before", color: css("--neutral"), shape: "dot", hollow: true }, { label: "After recalibration", color: css("--after"), shape: "dot" }]);
+    table(viz, ["Clock", "Before (years)", "After (years)"], rows.map((r) => [r.name, f2(r.before), f2(r.after)]));
+  }
+
+  // ------------------------------------------------ RESULTS: biology
+  function drawTop() {
+    const viz = $("#viz-top"), box = $(".chart", viz), W = widthOf(box), rows = D.topCpgs;
+    const band = 26, bh = 16, m = { l: 168, r: 44, t: 4, b: 24 }, H = m.t + rows.length * band + m.b;
+    const svg = svgFor(box, W, H, "Diverging bar chart of the strongest CpG weights.");
+    const a = 0.2, x = scale(-a, a, m.l, W - m.r);
+    for (const v of [-0.2, -0.1, 0, 0.1, 0.2]) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? css("--axis") : css("--grid") }, svg); txt(svg, x(v), H - m.b + 15, v === 0 ? "0" : sgn(v), { "text-anchor": "middle" }); }
+    rows.forEach((c, i) => {
+      const yy = m.t + i * band + (band - bh) / 2, g = el("g", {}, svg);
+      el("rect", { x: 0, y: m.t + i * band, width: W, height: band, fill: "transparent" }, g);
+      el("path", { d: barPath(x(0), x(c.w), yy, bh, 4), fill: c.w > 0 ? css("--up") : css("--down") }, g);
+      txt(g, m.l - 8, yy + bh / 2 + 4, `${c.gene} \u00b7 ${c.cpg}`, { "text-anchor": "end", "font-size": 11.5 });
+      txt(g, c.w > 0 ? x(c.w) + 5 : x(c.w) - 5, yy + bh / 2 + 4, sgn(c.w, 2), { "text-anchor": c.w > 0 ? "start" : "end", fill: css("--ink"), "font-size": 11.5 });
+      hoverMark(g, viz, `${c.cpg} (${c.gene})`, [{ value: sgn(c.w, 3), label: "scaled weight" }, { value: c.r.toFixed(2), label: "correlation with age" }, { value: c.island, label: "region" }, { value: "chr " + c.chr, label: "" }]);
+    });
+    table(viz, ["CpG", "Gene", "Scaled weight", "r with age", "Region"], rows.map((c) => [c.cpg, c.gene, sgn(c.w, 3), c.r.toFixed(2), c.island]));
+  }
+  function drawIsland() {
+    const viz = $("#viz-island"), box = $(".chart", viz), I = D.island, W = widthOf(box), H = 280;
+    const series = [{ name: "All CpGs (background)", v: I.background, c: css("--bg-bar") }, { name: "Gain methylation with age", v: I.gain, c: css("--up") }, { name: "Lose methylation with age", v: I.loss, c: css("--down") }];
+    const m = { l: 36, r: 8, t: 14, b: 32 }, svg = svgFor(box, W, H, "Grouped column chart of CpG region shares.");
+    const y = scale(0, 80, H - m.b, m.t), band = (W - m.l - m.r) / I.regions.length, bw = Math.min(22, (band * 0.7) / 3);
+    gridY(svg, [0, 20, 40, 60, 80], y, m.l, W - m.r, (v) => v + "%", 0);
+    I.regions.forEach((r, i) => {
+      const cx = m.l + band * i + band / 2, x0 = cx - (bw * 3 + 4) / 2;
+      series.forEach((s, j) => {
+        const xx = x0 + j * (bw + 2), g = el("g", {}, svg);
+        el("rect", { x: xx - 1, y: m.t, width: bw + 2, height: H - m.b - m.t, fill: "transparent" }, g);
+        el("path", { d: colPath(xx, bw, y(0), y(s.v[i]), 4), fill: s.c }, g);
+        hoverMark(g, viz, r, [{ value: f1(s.v[i]) + "%", label: s.name, color: s.c }]);
+      });
+      txt(svg, cx, H - m.b + 18, r, { "text-anchor": "middle" });
+    });
+    const gi = I.regions.indexOf("CpG island");
+    txt(svg, m.l + band * gi + band / 2 + bw / 2 + 2, y(I.gain[gi]) - 6, Math.round(I.gain[gi]) + "%", { "text-anchor": "middle", fill: css("--ink") });
+    legend(viz, series.map((s) => ({ label: s.name, color: s.c, shape: "box" })));
+    table(viz, ["Region", "All CpGs", "Gain with age", "Lose with age"], I.regions.map((r, i) => [r, f1(I.background[i]) + "%", f1(I.gain[i]) + "%", f1(I.loss[i]) + "%"]));
+  }
+
+  // ------------------------------------------------ EXPLORE: person explorer
+  let personIdx = 0;
+  function initPeople() {
+    const sel = $("#person-select");
+    D.people.forEach((p, i) => { const o = mk("option", "", `Person ${p.id} \u00b7 ${p.sex}, ${p.age} y`); o.value = i; sel.appendChild(o); });
+    sel.addEventListener("change", () => { personIdx = Number(sel.value); drawPerson(); });
+    const P = D.people, by = (f) => P.reduce((bi, p, i) => (f(p, P[bi]) ? i : bi), 0);
+    $$("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.pick;
+      if (k === "prev") personIdx = (personIdx - 1 + P.length) % P.length;
+      if (k === "next") personIdx = (personIdx + 1) % P.length;
+      if (k === "random") personIdx = Math.floor(Math.random() * P.length);
+      if (k === "worst") personIdx = by((p, q) => Math.abs(p.pred - p.age) > Math.abs(q.pred - q.age));
+      if (k === "young") personIdx = by((p, q) => p.age < q.age);
+      if (k === "old") personIdx = by((p, q) => p.age > q.age);
+      drawPerson();
+    }));
+  }
+  function drawPerson() {
+    const p = D.people[personIdx];
+    $("#person-select").value = personIdx;
+    const ro = $("#person-readout"); ro.textContent = "";
+    [["Real age", String(p.age), "years"], ["Our prediction", f1(p.pred), "years"], ["Our error", sgn(p.pred - p.age), "years"], ["Sex", p.sex, ""]].forEach(([l, v, u]) => {
+      const r = mk("div", "r"); const vv = mk("div", "v", v + (u ? " " : "")); if (u) vv.appendChild(Object.assign(mk("small"), { textContent: u })); r.append(mk("div", "l", l), vv); ro.appendChild(r);
+    });
+    const fl = $("#person-flag");
+    if (p.flag === "sex") { fl.hidden = false; fl.textContent = "Quality flag: the DNA suggests the opposite sex to the recorded label, so this person's sample or label may have been mixed up."; }
+    else if (p.flag && p.flag.startsWith("outlier")) { fl.hidden = false; fl.textContent = `Large-error audit: this person is one of our biggest errors. The published clocks also predict an unusual age for them (median age-acceleration z = ${p.flag.split(":")[1]}), which points to a problem with the sample rather than with our model.`; }
+    else fl.hidden = true;
+    // ---- clocks dot plot
+    const viz = $("#viz-clocks"), box = $(".chart", viz), W = widthOf(box);
+    const names = ["Our clock"].concat(D.otherClocks), vals = [p.pred].concat(p.clocks);
+    const band = 32, m = { l: 104, r: 18, t: 10, b: 30 }, H = m.t + names.length * band + m.b;
+    const svg = svgFor(box, W, H, `Predicted ages for person ${p.id} from seven clocks; real age ${p.age}.`);
+    const lo = Math.max(0, Math.floor(Math.min(p.age, ...vals) / 10) * 10 - 10), hi = Math.ceil(Math.max(p.age, ...vals) / 10) * 10 + 10;
+    const x = scale(lo, hi, m.l, W - m.r), ticks = []; for (let v = lo; v <= hi; v += (hi - lo > 60 ? 20 : 10)) ticks.push(v);
+    for (const v of ticks) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, stroke: css("--grid") }, svg); txt(svg, x(v), H - m.b + 16, v, { "text-anchor": "middle" }); }
+    el("line", { x1: x(p.age), x2: x(p.age), y1: m.t - 4, y2: H - m.b, stroke: css("--ref"), "stroke-width": 1.5, "stroke-dasharray": "6 4" }, svg);
+    names.forEach((n, i) => {
+      const cy = m.t + i * band + band / 2, g = el("g", {}, svg), ours = i === 0;
+      el("rect", { x: 0, y: m.t + i * band, width: W, height: band, fill: "transparent" }, g);
+      txt(g, m.l - 8, cy + 4, n, { "text-anchor": "end", fill: ours ? css("--ink") : css("--ink-2"), "font-weight": ours ? 650 : 400 });
+      el("line", { x1: x(p.age), x2: x(vals[i]), y1: cy, y2: cy, stroke: ours ? css("--s2") : css("--neutral-soft"), "stroke-width": 2 }, g);
+      el("circle", { cx: x(vals[i]), cy, r: ours ? 6 : 5, fill: ours ? css("--s2") : css("--neutral"), stroke: css("--surface"), "stroke-width": 2 }, g);
+      hoverMark(g, viz, n, [{ value: f1(vals[i]), label: "predicted age" }, { value: sgn(vals[i] - p.age), label: "years off" }]);
+    });
+    table(viz, ["Clock", "Predicted age", "Years off"], names.map((n, i) => [n, f1(vals[i]), sgn(vals[i] - p.age)]), 0);
+    // ---- contributions
+    const cv = $("#viz-contrib"), cbox = $(".chart", cv), CW = widthOf(cbox);
+    const items = p.top.map((t) => ({ label: `${t[1] || "intergenic"} \u00b7 ${t[0]}`, v: t[2] })).concat([{ label: "Other 3,168 CpGs", v: p.rest, other: true }]);
+    $("#contrib-sub").textContent = `${f1(D.baseline)} (average person) ${sgn(p.pred - D.baseline)} (all CpGs) = ${f1(p.pred)} years. The 8 strongest pushes for this person, then the rest together.`;
+    const amax = Math.max(0.25, ...items.map((it) => Math.abs(it.v)));
+    const step = [0.25, 0.5, 1, 2, 5, 10, 20, 50].find((c) => amax / c <= 3), lim = Math.ceil(amax / step) * step, dec = step < 0.5 ? 2 : step < 1 ? 1 : 0;
+    const cband = 26, bh = 16, cm = { l: 168, r: 48, t: 4, b: 26 }, CH = cm.t + items.length * cband + cm.b;
+    const csvg = svgFor(cbox, CW, CH, `Contributions of CpGs to the prediction for person ${p.id}.`);
+    const cx = scale(-lim, lim, cm.l, CW - cm.r);
+    for (let v = -lim; v <= lim + 1e-9; v += step) { const vv = Math.round(v * 100) / 100; el("line", { x1: cx(vv), x2: cx(vv), y1: cm.t, y2: CH - cm.b, stroke: vv === 0 ? css("--axis") : css("--grid") }, csvg); txt(csvg, cx(vv), CH - cm.b + 15, vv === 0 ? "0" : sgn(vv, dec), { "text-anchor": "middle" }); }
+    items.forEach((it, i) => {
+      const yy = cm.t + i * cband + (cband - bh) / 2, g = el("g", {}, csvg);
+      el("rect", { x: 0, y: cm.t + i * cband, width: CW, height: cband, fill: "transparent" }, g);
+      el("path", { d: barPath(cx(0), cx(it.v), yy, bh, 4), fill: it.v >= 0 ? css("--up") : css("--down"), opacity: it.other ? 0.55 : 1 }, g);
+      txt(g, cm.l - 8, yy + bh / 2 + 4, it.label, { "text-anchor": "end", "font-size": 11.5, "font-weight": it.other ? 650 : 400, fill: it.other ? css("--ink") : css("--ink-2") });
+      txt(g, it.v >= 0 ? cx(it.v) + 5 : cx(it.v) - 5, yy + bh / 2 + 4, sgn(it.v, 2), { "text-anchor": it.v >= 0 ? "start" : "end", fill: css("--ink"), "font-size": 11.5 });
+      hoverMark(g, cv, it.label, [{ value: sgn(it.v, 2) + " y", label: it.v >= 0 ? "pushes older" : "pushes younger" }]);
+    });
+    legend(cv, [{ label: "Pushes older", color: css("--up"), shape: "box" }, { label: "Pushes younger", color: css("--down"), shape: "box" }]);
+    table(cv, ["CpG", "Push (years)"], [["Average person (start)", f2(D.baseline)]].concat(items.map((it) => [it.label, sgn(it.v, 2)])).concat([["Prediction", f2(p.pred)]]));
+  }
+
+  // ------------------------------------------------ FILES
+  const G = REPO + "/blob/main/", TR = REPO + "/tree/main/";
+  const FILES = [
+    ["Main folder", "README.md", "Front page on GitHub: overview, results, installation, data sources, usage, folder structure"],
+    ["Main folder", "requirements.txt", "Exact Python package versions, tested with Python 3.12"],
+    ["Main folder", "environment.yml", "The same packages for conda; creates the dnam-age environment"],
+    ["Main folder", "LICENSE", "MIT licence: anyone may reuse the code"],
+    ["Main folder", ".gitignore", "Files git skips: the big data, caches, LaTeX build files"],
+    ["Notebook", "notebooks/DNAm_age_prediction.ipynb", "All the code: 17 sections, 41 code cells, 33 text cells, every figure and table"],
+    ["Model", "models/elasticnet_clock_coefficients.csv", "The trained clock: 3,176 CpG weights, fill-in values, gene and location"],
+    ["Model", "models/elasticnet_clock_metadata.json", "Intercept (\u22128.38), settings (k, l1_ratio, alpha), seed 42"],
+    ["Data", "data/README.md", "Where every data file comes from, with download links"],
+    ["Data", "data/raw/GSE40279_series_matrix.txt.gz", "Original GEO download: 656 people, ages, sex, plates (1.24 GB)", "local"],
+    ["Data", "data/raw/GPL13534_HumanMethylation450_15017482_v.1.1.csv.gz", "450K chip manifest: chromosome, gene, island of every probe (64 MB)", "local"],
+    ["Data", "data/processed/GSE40279_beta.parquet", "The beta matrix in a fast format (1.6 GB)", "local"],
+    ["Data", "data/processed/GSE40279_samples.csv", "Sample information for the 656 people", "local"],
+    ["Data", "data/processed/GPL13534_annotation.parquet", "Trimmed probe annotation", "local"],
+    ["Data", "data/processed/pyaging_predictions.csv", "Saved outputs of the published clocks", "local"],
+    ["Data", "data/processed/pyaging_feature_coverage.csv", "How many of each clock's CpGs are on the chip", "local"],
+    ["Results", "results/summary.json", "Headline numbers in one file"],
+    ["Results", "results/tables/probe_filtering.csv", "Probes left after each cleaning step"],
+    ["Results", "results/tables/cv_tuning_grid.csv", "All 1,050 settings tried, with CV error"],
+    ["Results", "results/tables/elasticnet_train_test_metrics.csv", "Train vs test scores with confidence intervals"],
+    ["Results", "results/tables/nested_cv_folds.csv", "Results of the 5 outer folds"],
+    ["Results", "results/tables/parsimony_curve.csv", "Error with only the top 1 to 200 CpGs"],
+    ["Results", "results/tables/pyaging_predictions_all_samples.csv", "Output of 41 published clocks for all 656 people"],
+    ["Results", "results/tables/benchmark_test_set.csv", "Main comparison: 24 clocks + ours on the 132 test people"],
+    ["Results", "results/tables/benchmark_full_cohort.csv", "The same comparison on all 656 people"],
+    ["Results", "results/tables/large_error_samples.csv", "People with very large errors, and whether other clocks agree"],
+    ["Results", "results/tables/bias_by_age_decade.csv", "Average error of each clock per age group"],
+    ["Results", "results/tables/recalibration.csv", "Each clock's error before and after the linear fix"],
+    ["Results", "results/tables/feature_coverage.csv", "Share of each clock's CpGs found on the chip"],
+    ["Results", "results/tables/masking_experiment.csv", "Error when 0 to 90% of CpGs are hidden"],
+    ["Results", "results/tables/clock_spearman_matrix.csv", "How strongly each pair of clocks agrees"],
+    ["Results", "results/tables/age_acceleration_tests.csv", "Age acceleration by sex and ethnicity, with p-values"],
+    ["Results", "results/tables/island_context.csv", "Island, shore, shelf, open sea shares for gain vs loss"],
+    ["Results", "results/tables/overlap_with_published_clocks.csv", "CpGs shared with Hannum, Horvath and others"],
+    ["Results", "results/tables/inference_timing.csv", "Speed of pyaging vs NumPy"],
+    ["Figures", "results/figures/fig00_workflow.png", "The study design"],
+    ["Figures", "results/figures/fig01_cohort.png", "Age by sex and ethnicity; samples per plate"],
+    ["Figures", "results/figures/fig02_sex_check.png", "Predicting sex from DNA (AUC 0.996)"],
+    ["Figures", "results/figures/fig03_pca_qc.png", "PCA check for batch effects"],
+    ["Figures", "results/figures/fig04_cv_tuning.png", "Tuning results for each k and l1_ratio"],
+    ["Figures", "results/figures/fig05_test_performance.png", "Predicted vs real age on the test set"],
+    ["Figures", "results/figures/fig06_parsimony.png", "Error vs number of CpGs"],
+    ["Figures", "results/figures/fig07_benchmark_forest.png", "Every clock's error with confidence intervals"],
+    ["Figures", "results/figures/fig08_scatter_grid.png", "Predicted vs real age for each clock"],
+    ["Figures", "results/figures/fig09_bias_by_age.png", "Error by age group"],
+    ["Figures", "results/figures/fig10_recalibration.png", "Error before and after recalibration"],
+    ["Figures", "results/figures/fig11_feature_coverage.png", "CpG coverage and the masking experiment"],
+    ["Figures", "results/figures/fig12_clock_clustermap.png", "Which clocks agree (pyaging Fig. 1a)"],
+    ["Figures", "results/figures/fig13_umap_clocks.png", "UMAP of clock outputs (pyaging Fig. 1b\u2013e)"],
+    ["Figures", "results/figures/fig14_age_acceleration.png", "Age acceleration by sex and ethnicity"],
+    ["Figures", "results/figures/fig15_top_cpgs.png", "Strongest CpGs and their genes"],
+    ["Figures", "results/figures/fig16_top_cpg_trajectories.png", "How the top CpGs change with age"],
+    ["Figures", "results/figures/fig17_island_context.png", "Gain vs loss by DNA region"],
+    ["Figures", "results/figures/fig18_inference_timing.png", "Speed test (pyaging Fig. 1g\u2013h)"],
+    ["Paper", "paper/main.pdf", "The finished paper, 21 pages"],
+    ["Paper", "paper/main.tex", "Main LaTeX file: title, authors, the sections it pulls in"],
+    ["Paper", "paper/sections/abstract.tex", "Abstract with the research question"],
+    ["Paper", "paper/sections/introduction.tex", "Background and the six gaps G1 to G6"],
+    ["Paper", "paper/sections/methods.tex", "Data, cleaning, split, model, statistics"],
+    ["Paper", "paper/sections/results.tex", "All results with their figures"],
+    ["Paper", "paper/sections/discussion.tex", "Meaning, limitations, future work"],
+    ["Paper", "paper/sections/supplementary.tex", "Extra figures"],
+    ["Paper", "paper/references.bib", "43 references"],
+    ["Paper", "paper/numbers.tex", "Every number in the paper, written by the notebook"],
+    ["Paper", "paper/table_benchmark.tex", "The benchmark table rows, written by the notebook"],
+    ["Paper", "paper/figures/", "Copies of the 19 figures for the paper", "folder"],
+    ["Website", "docs/index.html", "This platform"],
+  ];
+  let fileGroup = "All";
+  function renderFiles() {
+    const q = $("#file-search").value.trim().toLowerCase(), list = $("#file-list"); list.textContent = "";
+    const groups = [...new Set(FILES.map((f) => f[0]))]; let shown = 0;
+    groups.forEach((gname) => {
+      if (fileGroup !== "All" && fileGroup !== gname) return;
+      const items = FILES.filter((f) => f[0] === gname && (!q || (f[1] + " " + f[2]).toLowerCase().includes(q)));
+      if (!items.length) return;
+      const sec = mk("div", "file-group"), h = mk("h3", "", gname); h.appendChild(mk("span", "badge", String(items.length))); sec.appendChild(h);
+      const card = mk("div", "table-card");
+      items.forEach((f) => {
+        const row = mk("div", "file-row");
+        const path = f[3] === "local" ? mk("span", "path", f[1]) : Object.assign(mk("a", "path", f[1]), { href: (f[3] === "folder" ? TR : G) + f[1].replace(/\/$/, "") });
+        row.append(path, mk("span", "", f[2]), mk("span", "badge", f[3] === "local" ? "laptop only" : "on GitHub"));
+        card.appendChild(row);
+      });
+      sec.appendChild(card); list.appendChild(sec); shown += items.length;
+    });
+    $("#file-empty").hidden = shown > 0;
+  }
+  function initFiles() {
+    const pills = $("#file-pills");
+    ["All"].concat([...new Set(FILES.map((f) => f[0]))]).forEach((gname) => {
+      const b = mk("button", "", gname); b.setAttribute("aria-pressed", String(gname === "All"));
+      b.addEventListener("click", () => { fileGroup = gname; $$("button", pills).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderFiles(); });
+      pills.appendChild(b);
+    });
+    $("#file-search").addEventListener("input", renderFiles);
+    renderFiles();
+  }
+
+  // ------------------------------------------------ Q&A + quiz
+  const QA = [
+    ["What does the project do?", "It trains a model that predicts a person's age from blood DNA methylation, tests it on people it never saw (error 3.26 years), and compares it with 24 published clocks on the same people."],
+    ["What are G1 to G6?", "Six open questions from the pyaging paper: error in years (G1), a simple model (G2), missing CpGs (G3), systematic bias (G4), real differences (G5) and biology (G6)."],
+    ["Why ElasticNet and not normal linear regression?", "With 470,043 features and 524 training people, plain regression has infinitely many answers. ElasticNet adds a penalty: L1 sets most weights to zero, L2 keeps correlated CpGs together."],
+    ["What does l1_ratio = 0.05 mean?", "The penalty is almost pure ridge. The clock spreads small weights over many CpGs, because the age signal is spread over many correlated sites."],
+    ["What is data leakage, and how did you avoid it?", "Leakage is validation or test information reaching training. We re-fit the CpG filter inside every fold, fill missing values from training data only, and use the test set once."],
+    ["Why is the training error 0.25 years but the test error 3.26?", "With so many features the model almost memorises its training people. That is why only the test set and nested cross-validation count."],
+    ["Why nested cross-validation?", "The test set has only 132 people. Nested CV gives an honest prediction for all 656 and shows the result is stable: 3.19 \u00b1 0.18 years."],
+    ["Why report both MAE and correlation?", "Correlation only checks that predictions follow a straight line. ABEC has r = 0.92 but is 21.7 years off. MAE is the real error in years."],
+    ["Why is ZhangBLUP almost perfect?", "Its 0.65 years is only possible if GSE40279 was in its training data, so it is not a fair comparison. We flag it."],
+    ["Hannum was trained on this data. Why is it 5 years off?", "The public GEO version of the data was processed differently from the version Hannum used, which shifts every prediction by about +5 years."],
+    ["What is pyaging?", "A Python package (de Lima Camillo, Bioinformatics 2024) with 50+ published clocks, run with PyTorch. We ran 41 of them; it matched our NumPy code to 10^-13 years."],
+    ["Which parts of the pyaging paper did you replicate?", "Fig. 1a (clock map), Fig. 1b\u2013e (UMAP) and Fig. 1g\u2013h (speed, on CPU). Fig. 1f needs a reprogramming dataset, outside our question."],
+    ["What does the biology show?", "The strongest CpGs sit in KLF14 and ELOVL2. CpGs that gain methylation with age sit in CpG islands; those that lose it sit in shores and open sea."],
+    ["What is age acceleration?", "Predicted age minus real age. With our clock men and women do not differ (p = 0.32)."],
+    ["What are the limitations?", "One cohort and one chip, blood only, no correction for blood cell types, a small test set, and a lab plate partly linked to age."],
+  ];
+  const QUIZ = [
+    ["What does MAE measure?", ["How many years the predictions are off on average", "How well predictions follow a straight line", "How many CpGs the clock uses"], 0, "MAE is the mean absolute error in years. Ours is 3.26."],
+    ["Why can't plain linear regression be used here?", ["There are too few CpGs", "There are far more features than people", "Age is not a number"], 1, "470,043 CpGs but only 524 training people: p \u226b n."],
+    ["How did we avoid data leakage?", ["By re-fitting the CpG filter inside every fold", "By using more data", "By removing outliers"], 0, "The filter never sees the validation people."],
+    ["ABEC's correlation with age is 0.92. What is its error?", ["About 1 year", "About 3 years", "About 22 years"], 2, "21.7 years: high correlation, big error."],
+    ["Why is ZhangBLUP's 0.65 years not a fair score?", ["It runs on a GPU", "GSE40279 was very likely in its training data", "It uses few CpGs"], 1, "A clock that has seen the data cannot be tested on it."],
+    ["Which genes hold our strongest CpGs?", ["KLF14 and ELOVL2", "BRCA1 and TP53", "APOE and MTHFR"], 0, "Both are well-known aging genes."],
+  ];
+  function initQA() {
+    const l = $("#qa-list");
+    QA.forEach(([q, a]) => { const d = mk("details", "qa"); d.append(mk("summary", "", q), mk("p", "", a)); l.appendChild(d); });
+    const quiz = $("#quiz"); let answered = 0, right = 0;
+    function build() {
+      quiz.textContent = ""; answered = 0; right = 0; $("#quiz-score").textContent = "Answer the questions below.";
+      QUIZ.forEach(([q, opts, ok, why], qi) => {
+        const box = mk("div", "quiz-q card"); box.appendChild(mk("h4", "", `${qi + 1}. ${q}`));
+        const o = mk("div", "opts"), fb = mk("div", "fb"); fb.setAttribute("aria-live", "polite");
+        opts.forEach((t, i) => {
+          const b = mk("button", "", t);
+          b.addEventListener("click", () => {
+            if (box.dataset.done) return; box.dataset.done = "1"; answered++;
+            $$("button", o).forEach((x, j) => { if (j === ok) x.classList.add("right"); });
+            if (i === ok) { right++; fb.textContent = "Correct. " + why; } else { b.classList.add("wrong"); fb.textContent = "Not quite. " + why; }
+            $("#quiz-score").textContent = `Score: ${right} of ${answered}` + (answered === QUIZ.length ? " \u2014 done!" : "");
+          });
+          o.appendChild(b);
+        });
+        box.append(o, fb); quiz.appendChild(box);
+      });
+    }
+    build(); $("#quiz-reset").addEventListener("click", build);
+  }
+
+  // ------------------------------------------------ routing
+  const STEPS = ["Get the data", "Clean and check", "Split once", "Filter + ElasticNet", "Tune", "Test and double-check"];
+  const DRAW = { learn: [drawElovl], "method/1": [drawCohort], "method/5": [drawHeat], "method/6": [drawPars], "results/ours": [drawScatter], "results/bench": [drawBench],
+    "results/fail": [drawMask, drawCoverage, drawBias, drawRecal], "results/biology": [drawTop, drawIsland], explore: [drawPerson] };
+  let route = { tab: "home", sub: "" };
+  function initStepper() {
+    const st = $("#stepper");
+    STEPS.forEach((s, i) => { const b = mk("button"); b.setAttribute("role", "tab"); b.dataset.step = i + 1; const d = mk("span", "d", String(i + 1)); b.append(d, document.createTextNode(s)); b.addEventListener("click", () => (location.hash = "#method/" + (i + 1))); st.appendChild(b); });
+    $("#step-prev").addEventListener("click", () => { const n = Number(route.sub || 1); if (n > 1) location.hash = "#method/" + (n - 1); });
+    $("#step-next").addEventListener("click", () => { const n = Number(route.sub || 1); location.hash = n < 6 ? "#method/" + (n + 1) : "#results/ours"; });
+  }
+  function parse() {
+    const h = location.hash.replace(/^#/, ""), [tab, sub] = h.split("/");
+    const tabs = ["home", "learn", "method", "results", "explore", "files", "qa", "team"];
+    const t = tabs.includes(tab) ? tab : "home";
+    let s = sub || "";
+    if (t === "method") s = ["1", "2", "3", "4", "5", "6"].includes(s) ? s : "1";
+    if (t === "results") s = ["ours", "bench", "fail", "biology", "replication"].includes(s) ? s : "ours";
+    return { tab: t, sub: s };
+  }
+  function render() {
+    const r = parse(), changedTab = r.tab !== route.tab; route = r;
+    $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === r.tab)));
+    $$(".tab").forEach((s) => s.classList.toggle("on", s.id === "tab-" + r.tab));
+    if (r.tab === "method") {
+      $$(".step").forEach((s) => s.classList.toggle("on", s.dataset.step === r.sub));
+      $$("#stepper button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.step === r.sub)));
+      $("#step-prev").disabled = r.sub === "1"; $("#step-next").textContent = r.sub === "6" ? "See the results \u2192" : "Next step \u2192";
+    }
+    if (r.tab === "results") {
+      $$("#res-pills button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.sub === r.sub)));
+      $$("#tab-results .sub").forEach((s) => (s.style.display = s.dataset.sub === r.sub ? "" : "none"));
+    }
+    drawCurrent();
+    if (changedTab) window.scrollTo(0, 0);
+  }
+  function drawCurrent() { const k = route.sub ? route.tab + "/" + route.sub : route.tab; (DRAW[k] || DRAW[route.tab] || []).forEach((f) => f()); }
+  $$(".tabs button").forEach((b) => b.addEventListener("click", () => (location.hash = "#" + b.dataset.tab)));
+  $$("#res-pills button").forEach((b) => b.addEventListener("click", () => (location.hash = "#results/" + b.dataset.sub)));
+
+  fillKeys(); initGlossary(); initStepper(); initBenchControls(); initBiasChips(); initPeople(); initFiles(); initQA();
+  window.addEventListener("hashchange", render);
+  render();
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawCurrent, 150); });
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCurrent);
+})();
+</script>
+</body>
+</html>
